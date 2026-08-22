@@ -1,0 +1,2166 @@
+<!doctype html>
+<html lang="fr" data-theme="clair">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FAF5EC">
+<title>KAIROS</title>
+<meta name="description" content="Le cadran de tes tâches : un anneau par coin de ta vie, un arc par tâche.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<!-- polices embarquées : sans elles, la typographie casserait hors ligne -->
+<link rel="preload" href="fonts/bricolagegrotesque-3.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/instrumentsans-1.woff2" as="font" type="font/woff2" crossorigin>
+<link href="fonts/kairos-fonts.css" rel="stylesheet">
+<style>
+/* ==========================================================================
+   KAIROS — le cadran. Conçu pour un pouce, sur un écran de téléphone.
+   Un anneau par coin, un arc par tâche. L'angle n'est pas décoratif :
+   sa longueur porte la durée estimée, l'étendue de l'anneau porte la charge.
+
+   Feuille de style — révision « encre & papier ».
+   Aucune classe, aucun identifiant, aucune structure n'a changé : seuls
+   la matière, la profondeur et le timing ont été retravaillés.
+   ========================================================================== */
+:root{
+  --i-rose:#F5216B;      --i-rose-n:#FF6E9B;
+  --i-bleu:#1D4ED8;      --i-bleu-n:#7EA0FF;
+  --i-soleil:#D98A00;    --i-soleil-n:#F5BE3C;
+  --i-menthe:#009B74;    --i-menthe-n:#35D6A6;
+  --i-mandarine:#EF5A17; --i-mandarine-n:#FF9257;
+  --i-violet:#6B37F0;    --i-violet-n:#AE93FF;
+  --i-aqua:#0090C7;      --i-aqua-n:#48CBF0;
+  --r-s:6px; --r-m:10px; --r-l:16px; --r-xl:22px;
+  --e1:4px; --e2:8px; --e3:12px; --e4:16px; --e5:22px; --e6:30px;
+
+  /* courbes : une pour la matière qui répond, une pour ce qui glisse */
+  --ressort:cubic-bezier(.34,1.56,.64,1);
+  --doux:cubic-bezier(.22,.8,.3,1);
+  --flou-verre:blur(18px) saturate(1.7);
+}
+html[data-theme="clair"]{
+  --papier:#FAF5EC; --surface:#FFFFFF; --surface-2:#F3EEE3;
+  --texte:#171426; --texte-2:#5C5670; --texte-3:#8D869E;
+  --trait:rgba(23,20,38,.16); --grain:rgba(23,20,38,.05);
+  --vedette:var(--i-rose); --blob-1:var(--i-soleil); --blob-2:var(--i-violet); --blob-a:.13;
+
+  /* la diffusion qui accompagne chaque ombre dure */
+  --ombre-douce:rgba(23,20,38,.17);
+  --ombre-portee:rgba(23,20,38,.13);
+  --ombre-cadran:rgba(23,20,38,.16);
+  /* verre : opaque à 80 %+ en clair, sinon le texte devient illisible */
+  --verre-barre:rgba(250,245,236,.78);
+  --verre-feuille:rgba(255,255,255,.90);
+  /* éclairage zénithal du cadran */
+  --lum-haut:rgba(255,255,255,.30);
+  --lum-bas:rgba(23,20,38,.12);
+  --liseré:rgba(255,255,255,.75);
+  --grain-mode:multiply; --grain-a:.20;
+}
+html[data-theme="sombre"]{
+  --papier:#100E22; --surface:#191733; --surface-2:#221F42;
+  --texte:#F0EDFA; --texte-2:#A8A2C6; --texte-3:#7A749B;
+  --trait:rgba(255,255,255,.17); --grain:rgba(255,255,255,.045);
+  --vedette:var(--i-aqua-n); --blob-1:var(--i-violet); --blob-2:var(--i-aqua); --blob-a:.28;
+
+  --ombre-douce:rgba(0,0,0,.55);
+  --ombre-portee:rgba(0,0,0,.5);
+  --ombre-cadran:rgba(0,0,0,.6);
+  --verre-barre:rgba(16,14,34,.72);
+  --verre-feuille:rgba(25,23,51,.88);
+  --lum-haut:rgba(255,255,255,.10);
+  --lum-bas:rgba(0,0,0,.30);
+  --liseré:rgba(255,255,255,.09);
+  --grain-mode:screen; --grain-a:.14;
+}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{
+  margin:0; min-height:100dvh; background:var(--papier); color:var(--texte);
+  font-family:"Instrument Sans",system-ui,sans-serif; font-size:15px; line-height:1.45;
+  -webkit-font-smoothing:antialiased; overscroll-behavior-y:none;
+  font-variant-numeric:tabular-nums;
+  text-rendering:optimizeLegibility;
+}
+/* fibre du papier : un vrai bruit, pas une grille de points */
+body::before{
+  content:""; position:fixed; inset:0; z-index:0; pointer-events:none;
+  opacity:var(--grain-a); mix-blend-mode:var(--grain-mode);
+  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-size:160px 160px;
+}
+body::after{
+  content:""; position:fixed; inset:-25%; z-index:0; pointer-events:none; opacity:var(--blob-a);
+  background:radial-gradient(60vw 60vw at 12% 4%, var(--blob-1), transparent 62%),
+             radial-gradient(66vw 66vw at 92% 90%, var(--blob-2), transparent 62%);
+  filter:blur(14px);
+}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer}
+:focus-visible{outline:2.5px solid var(--vedette);outline-offset:2px;border-radius:6px}
+h1,h2,h3{
+  font-family:"Bricolage Grotesque",sans-serif;margin:0;font-weight:700;
+  letter-spacing:-.028em;line-height:1.08;font-optical-sizing:auto;text-wrap:balance;
+}
+.mono{font-family:"Space Mono",monospace;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.eyebrow{font-family:"Space Mono",monospace;font-size:9.5px;font-weight:700;letter-spacing:.17em;text-transform:uppercase;color:var(--texte-3)}
+.pt{display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--ink);flex:none;
+  box-shadow:0 0 0 .5px color-mix(in srgb,var(--ink) 40%,transparent)}
+
+/* ---------- coquille téléphone ---------- */
+/* le temps de relire la mémoire — quelques millisecondes — l'app entre en
+   fondu plutôt que de montrer un cadran vide qui se remplit d'un coup */
+#app{
+  position:relative;z-index:1;max-width:480px;margin:0 auto;min-height:100dvh;
+  display:flex;flex-direction:column;
+  opacity:0;transition:opacity .3s var(--doux);
+}
+#app.pret{opacity:1}
+.entete{
+  position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:var(--e2);
+  padding:calc(var(--e4) + env(safe-area-inset-top)) var(--e4) var(--e3);
+  background:var(--verre-barre);
+  -webkit-backdrop-filter:var(--flou-verre); backdrop-filter:var(--flou-verre);
+  border-bottom:1px solid color-mix(in srgb,var(--trait) 55%,transparent);
+  box-shadow:0 10px 28px -22px var(--ombre-portee);
+}
+/* le titre s'adapte à la largeur de l'écran, et tronque plutôt que de
+   pousser la page : jamais de défilement horizontal */
+.entete > div:first-child{min-width:0;flex:1}
+.entete h1{
+  font-size:clamp(19px, 4.9vw, 26px);font-weight:800;letter-spacing:-.038em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.entete .date{font-size:11.5px;color:var(--texte-2);text-transform:capitalize;margin-top:3px;letter-spacing:.005em}
+.entete .outils{margin-left:auto;display:flex;gap:4px;flex:none}
+.mini{
+  padding:7px 9px;border-radius:9px;border:1.5px solid var(--trait);
+  font-size:11.5px;font-weight:600;color:var(--texte-2);white-space:nowrap;
+  background:color-mix(in srgb,var(--surface) 55%,transparent);
+  transition:background .18s var(--doux), color .18s var(--doux), transform .2s var(--ressort);
+}
+/* bouton à icône : même hauteur que ses voisins, mais carré — c'est ce
+   qui rend la place au titre de la vue */
+.mini.icone{padding:6px;display:grid;place-items:center;min-width:31px;color:var(--texte-2)}
+.mini.icone svg{display:block}
+.mini:active{background:var(--surface-2);color:var(--texte);transform:scale(.95)}
+.vue{display:none;padding:0 var(--e4) 150px}
+.vue.active{display:block}
+
+.segm{
+  display:grid;grid-auto-flow:column;gap:3px;padding:3px;border-radius:var(--r-m);
+  border:1.5px solid var(--trait);margin-bottom:var(--e4);
+  background:color-mix(in srgb,var(--surface) 42%,transparent);
+  box-shadow:inset 0 1px 2px var(--ombre-portee);
+}
+.segm button{
+  padding:8px 4px;border-radius:7px;font-size:12px;font-weight:600;color:var(--texte-3);
+  transition:background .2s var(--doux), color .2s var(--doux);
+}
+.segm button[aria-pressed="true"]{
+  background:var(--texte);color:var(--papier);
+  box-shadow:0 2px 8px -3px var(--ombre-douce);
+}
+
+/* ---------- LE CADRAN ----------
+   La signature de l'app. Trois couches : un halo diffus derrière, le SVG,
+   puis un éclairage zénithal par-dessus qui donne son volume au disque.
+   La couche du dessus est inerte au toucher — sans quoi les arcs
+   deviendraient incliquables. */
+.cadran{position:relative;margin:0 -6px var(--e3);isolation:isolate}
+.cadran::before{
+  content:"";position:absolute;inset:4%;border-radius:50%;z-index:0;pointer-events:none;
+  background:radial-gradient(circle at 50% 44%, color-mix(in srgb,var(--vedette) 20%,transparent), transparent 66%);
+  filter:blur(34px);opacity:.45;
+}
+.cadran svg{
+  width:100%;height:auto;display:block;touch-action:manipulation;
+  position:relative;z-index:1;
+  filter:drop-shadow(0 12px 26px var(--ombre-cadran)) saturate(1.08);
+}
+.cadran::after{
+  content:"";position:absolute;inset:0;border-radius:50%;z-index:2;pointer-events:none;
+  background:radial-gradient(circle at 50% 30%, var(--lum-haut), transparent 48%),
+             radial-gradient(circle at 50% 104%, var(--lum-bas), transparent 56%);
+  mix-blend-mode:soft-light;
+}
+.piste{fill:none;stroke:var(--trait);stroke-width:1}
+/* déploiement : posé par le JS uniquement quand le cadran se recompose.
+   Seuls les arcs visibles bougent — les zones de toucher restent immobiles,
+   donc le cadran répond au doigt dès la première image. */
+@keyframes deploi-arc{
+  from{opacity:0;transform:rotate(-9deg)}
+  to{opacity:1;transform:none}
+}
+.cadran.anime .arc{
+  transform-box:view-box;transform-origin:200px 200px;
+  animation:deploi-arc .46s var(--doux) backwards;
+}
+.cadran.anime .noyau-fond,.cadran.anime .creneau-arc{
+  animation:deploi-noyau .5s var(--ressort) backwards;
+}
+@keyframes deploi-noyau{
+  from{opacity:0;transform:scale(.86)}
+  to{opacity:1;transform:none}
+}
+.cadran.anime .noyau-fond,.cadran.anime .creneau-arc{transform-box:view-box;transform-origin:200px 200px}
+.arc{cursor:pointer;transition:opacity .18s var(--doux), filter .18s var(--doux)}
+.arc.engage{stroke:var(--texte);stroke-width:2.2}
+.arc.choisi{
+  stroke:var(--texte);stroke-width:3;
+  filter:saturate(1.28) brightness(1.06) drop-shadow(0 0 7px color-mix(in srgb,var(--texte) 34%,transparent));
+}
+.arc-touche{fill:transparent;cursor:pointer}
+.alerte-arc{pointer-events:none}
+.noyau-fond{
+  fill:var(--surface);stroke:var(--texte);stroke-width:1.5;
+  filter:drop-shadow(0 3px 7px var(--ombre-portee));
+}
+.noyau t,.noyau text{pointer-events:none}
+.creneau-arc{cursor:pointer;transition:opacity .2s var(--doux)}
+.legende-ring{font-family:"Space Mono",monospace;font-size:7.5px;letter-spacing:.08em;fill:var(--texte-3)}
+
+.apercu-arc{
+  min-height:60px;border:1.5px dashed var(--trait);border-radius:var(--r-l);
+  padding:var(--e3) var(--e4);margin-bottom:var(--e4);display:flex;align-items:center;gap:10px;
+  transition:border-color .22s var(--doux), background .22s var(--doux), box-shadow .22s var(--doux);
+}
+.apercu-arc.plein{
+  border-style:solid;border-color:var(--ink);background:var(--surface);
+  box-shadow:3px 3px 0 color-mix(in srgb,var(--ink) 30%,transparent),
+             0 8px 20px -10px var(--ombre-douce);
+}
+.apercu-arc.plein:active{transform:translate(2px,2px);box-shadow:0 0 0 var(--ink)}
+.apercu-arc .t{display:block;font-weight:600;font-size:14.5px;line-height:1.3;letter-spacing:-.008em}
+.apercu-arc .s{display:block;font-size:11.5px;color:var(--texte-2);margin-top:3px;line-height:1.35}
+.apercu-arc .vide{font-size:13px;color:var(--texte-3);line-height:1.45}
+
+.legende{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:var(--e5)}
+.legende button{
+  display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--ink);color:var(--ink);
+  border-radius:20px;padding:5px 11px;font-size:11.5px;font-weight:600;
+  background:color-mix(in srgb,var(--ink) 6%,transparent);
+  transition:background .2s var(--doux), color .2s var(--doux), transform .22s var(--ressort);
+}
+.legende button:active{transform:scale(.94)}
+.legende button[aria-pressed="true"]{
+  background:var(--ink);color:var(--surface);
+  box-shadow:0 3px 10px -4px color-mix(in srgb,var(--ink) 70%,transparent);
+}
+.legende button[aria-pressed="true"] .pt{background:var(--surface)}
+.legende .n{font-family:"Space Mono",monospace;font-size:10px;opacity:.75}
+
+/* ---------- listes ---------- */
+.titre-bloc{display:flex;align-items:center;gap:var(--e2);margin:var(--e5) 0 var(--e3)}
+.titre-bloc h2{font-size:16.5px;letter-spacing:-.03em}
+.titre-bloc .cpt{font-family:"Space Mono",monospace;font-size:11px;color:var(--texte-3);margin-left:auto}
+.rangee{
+  display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;
+  background:var(--surface);border:1.5px solid var(--ink);border-radius:var(--r-m);
+  padding:11px var(--e3);margin-bottom:8px;
+  box-shadow:3px 3px 0 color-mix(in srgb,var(--ink) 26%,transparent),
+             0 6px 16px -10px var(--ombre-douce);
+  transition:transform .2s var(--ressort), box-shadow .2s var(--doux);
+}
+.rangee:active{transform:translate(2px,2px) scale(.995);box-shadow:0 0 0 var(--ink)}
+.rangee.finie{opacity:.5;border-style:dashed;box-shadow:none}
+.rangee .corps{flex:1;min-width:0}
+.rangee .t{font-size:14.5px;font-weight:500;line-height:1.32;letter-spacing:-.006em;text-wrap:pretty}
+.rangee.finie .t{text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:var(--ink)}
+.meta{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.chip{
+  display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:600;
+  padding:2.5px 8px;border-radius:20px;border:1.5px solid var(--ink);color:var(--ink);
+  background:color-mix(in srgb,var(--ink) 11%,transparent);
+  letter-spacing:.004em;
+}
+.chip.neutre{border-color:var(--trait);color:var(--texte-2);background:transparent}
+.chip.retard{--ink:var(--i-rose);border-color:var(--i-rose);color:var(--i-rose);background:color-mix(in srgb,var(--i-rose) 12%,transparent)}
+.chip.frais{--c:var(--i-menthe)}.chip.tiede{--c:var(--i-soleil)}.chip.poussiere{--c:var(--i-rose)}
+.chip.frais,.chip.tiede,.chip.poussiere{border-color:var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}
+.jf{display:inline-flex;gap:2px}
+.jf i{width:3.5px;height:8px;border-radius:1px;background:currentColor;opacity:.22}
+.jf i.on{opacity:1}
+.coche{
+  flex:none;width:24px;height:24px;border-radius:7px;border:2px solid var(--ink);
+  display:grid;place-items:center;color:transparent;font-size:13px;font-weight:700;
+  transition:background .2s var(--doux), color .2s var(--doux), transform .26s var(--ressort);
+}
+.rangee:active .coche{transform:scale(.9)}
+.rangee.finie .coche{
+  background:var(--ink);color:var(--surface);transform:rotate(-5deg);
+  box-shadow:0 2px 6px -2px color-mix(in srgb,var(--ink) 60%,transparent);
+}
+.vide-etat{
+  border:1.5px dashed var(--trait);border-radius:var(--r-m);padding:var(--e5) var(--e4);
+  text-align:center;color:var(--texte-2);font-size:13px;
+  background:color-mix(in srgb,var(--surface) 35%,transparent);
+}
+.vide-etat b{display:block;font-family:"Bricolage Grotesque";font-size:15px;color:var(--texte);margin-bottom:4px;letter-spacing:-.02em}
+
+.bandeau{
+  display:flex;align-items:center;gap:var(--e3);padding:var(--e3) var(--e4);margin-bottom:var(--e4);
+  border-radius:var(--r-l);border:1.5px solid var(--texte);background:var(--surface);
+  box-shadow:4px 4px 0 var(--i-menthe), 0 10px 24px -14px var(--ombre-douce);
+  /* le bouton d'action reste dégagé du bouton flottant */
+  padding-right:66px;
+}
+.bandeau .gros{font-family:"Bricolage Grotesque";font-weight:800;font-size:27px;line-height:1;color:var(--i-menthe);letter-spacing:-.05em}
+.bandeau.charge{box-shadow:4px 4px 0 var(--i-rose), 0 10px 24px -14px var(--ombre-douce)}
+.bandeau.charge .gros{color:var(--i-rose)}
+.bandeau .t{font-family:"Bricolage Grotesque";font-weight:700;font-size:14.5px;letter-spacing:-.02em}
+
+.ranger{
+  background:var(--surface);border:1.5px solid var(--texte);border-radius:var(--r-l);
+  padding:var(--e3) var(--e4);margin-bottom:var(--e3);
+  box-shadow:4px 4px 0 var(--trait), 0 8px 20px -12px var(--ombre-douce);
+}
+.ranger .t{font-family:"Bricolage Grotesque";font-size:15.5px;font-weight:700;margin-bottom:4px;letter-spacing:-.025em}
+.ranger .indice{font-size:11px;color:var(--texte-3);margin-bottom:var(--e3)}
+.cats{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:var(--e3)}
+.cats button{
+  display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--ink);color:var(--ink);
+  border-radius:20px;padding:4px 11px;font-size:11.5px;font-weight:600;
+  transition:background .2s var(--doux), color .2s var(--doux), transform .22s var(--ressort);
+}
+.cats button:active{transform:scale(.94)}
+.cats button[aria-pressed="true"]{
+  background:var(--ink);color:var(--surface);
+  box-shadow:0 3px 10px -4px color-mix(in srgb,var(--ink) 65%,transparent);
+}
+.cats button[aria-pressed="true"] .pt{background:var(--surface)}
+.gestes{display:flex;flex-wrap:wrap;gap:6px;border-top:1.5px dashed var(--trait);padding-top:var(--e3)}
+.gestes button{
+  padding:8px 13px;border-radius:8px;border:1.5px solid var(--trait);font-size:12px;font-weight:600;color:var(--texte-2);
+  transition:background .18s var(--doux), transform .2s var(--ressort);
+}
+.gestes button:active:not(:disabled){background:var(--surface-2);transform:scale(.96)}
+.gestes button:disabled{opacity:.32}
+.gestes button.rejet{margin-left:auto}
+
+.panneau{
+  background:var(--surface);border:1.5px solid var(--texte);border-radius:var(--r-l);
+  padding:var(--e4);margin-bottom:var(--e4);
+  box-shadow:4px 4px 0 color-mix(in srgb,var(--ink,var(--vedette)) 32%,transparent),
+             0 12px 28px -16px var(--ombre-douce);
+}
+.panneau h3{font-size:15.5px;margin-bottom:2px;letter-spacing:-.028em}
+.panneau .sous{font-size:11.5px;color:var(--texte-2);margin-bottom:var(--e3)}
+.chiffres{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:var(--e4)}
+.chiffres > div{
+  padding:var(--e3);border-radius:var(--r-l);border:1.5px solid var(--texte);background:var(--surface);
+  box-shadow:3px 3px 0 var(--ink), 0 8px 18px -12px var(--ombre-douce);
+}
+.chiffres b{display:block;font-family:"Bricolage Grotesque";font-weight:800;font-size:30px;line-height:1;color:var(--ink);letter-spacing:-.05em}
+.chiffres span{font-size:11px;font-weight:500;color:var(--texte-2);line-height:1.35;display:block;margin-top:3px}
+svg text{font-family:"Space Mono",monospace}
+.ligne-o{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1.5px dotted var(--trait)}
+.ligne-o:last-child{border-bottom:0}
+.ligne-o .n{font-size:12.5px;flex:none;width:52%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ligne-o .b{flex:1;height:7px;border-radius:4px;background:var(--trait);overflow:hidden;box-shadow:inset 0 1px 2px var(--ombre-portee)}
+.ligne-o .b i{display:block;height:100%;border-radius:4px}
+.legende-g{display:flex;gap:var(--e3);font-size:11px;font-weight:600;color:var(--texte-2);margin-top:var(--e2)}
+.legende-g i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+
+/* ---------- feuille du bas ----------
+   Elle glissait sur le papier sans qu'on la voie jamais : le passage de
+   display:none à block coupait la transition. @starting-style rend le
+   mouvement réel, sans une ligne de script. */
+.voile{
+  position:fixed;inset:0;z-index:100;background:rgba(8,5,20,.55);display:none;opacity:0;
+  -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
+  transition:opacity .3s var(--doux), display .3s allow-discrete;
+}
+.voile.ouvert{display:block;opacity:1}
+@starting-style{ .voile.ouvert{opacity:0} }
+.feuille{
+  position:fixed;left:0;right:0;bottom:0;z-index:110;max-width:480px;margin:0 auto;
+  background:var(--verre-feuille);
+  -webkit-backdrop-filter:var(--flou-verre);backdrop-filter:var(--flou-verre);
+  border:1.5px solid var(--texte);border-bottom:0;
+  border-radius:var(--r-xl) var(--r-xl) 0 0;padding:var(--e3) var(--e4) calc(var(--e5) + env(safe-area-inset-bottom));
+  transform:translateY(101%);
+  box-shadow:0 -24px 56px -20px var(--ombre-douce), inset 0 1px 0 var(--liseré);
+  transition:transform .38s var(--ressort), display .38s allow-discrete;
+  max-height:88dvh;overflow-y:auto;display:none;
+}
+.feuille.ouverte{display:block;transform:translateY(0)}
+@starting-style{ .feuille.ouverte{transform:translateY(101%)} }
+.prise{width:42px;height:4px;border-radius:2px;background:var(--trait);margin:2px auto var(--e3);cursor:pointer}
+.feuille h2{font-size:19.5px;margin-bottom:var(--e2);letter-spacing:-.032em}
+.feuille .bloc{margin-top:var(--e4)}
+.feuille .bloc > .eyebrow{margin-bottom:8px;display:block}
+.titre-edit{
+  width:100%;font-family:"Bricolage Grotesque";font-weight:700;font-size:19px;letter-spacing:-.025em;
+  background:var(--surface-2);border:1.5px solid var(--trait);border-radius:var(--r-m);padding:10px 12px;outline:0;
+  transition:border-color .2s var(--doux), box-shadow .2s var(--doux);
+}
+.titre-edit:focus{border-color:var(--vedette);box-shadow:0 0 0 3px color-mix(in srgb,var(--vedette) 16%,transparent)}
+.dates{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
+.saisie{
+  width:100%;background:var(--surface-2);border:1.5px solid var(--trait);border-radius:var(--r-m);
+  padding:10px 12px;outline:0;font-weight:500;
+  transition:border-color .2s var(--doux), box-shadow .2s var(--doux);
+}
+.saisie:focus{border-color:var(--vedette);box-shadow:0 0 0 3px color-mix(in srgb,var(--vedette) 16%,transparent)}
+.raccourcis-date{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.raccourcis-date button{
+  border:1.5px solid var(--trait);border-radius:20px;padding:5px 11px;font-size:11.5px;font-weight:600;color:var(--texte-2);
+  transition:background .18s var(--doux), transform .2s var(--ressort);
+}
+.raccourcis-date button:active{background:var(--surface-2);transform:scale(.94)}
+.grille-actes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.acte{
+  padding:12px 10px;border-radius:var(--r-m);border:1.5px solid var(--trait);
+  font-size:13px;font-weight:600;color:var(--texte);text-align:center;
+  transition:transform .2s var(--ressort), box-shadow .2s var(--doux), background .18s var(--doux);
+}
+.acte:active{transform:translate(2px,2px) scale(.98)}
+.acte.fort{
+  background:var(--vedette);color:#fff;border-color:var(--texte);
+  box-shadow:3px 3px 0 var(--texte), 0 8px 20px -10px color-mix(in srgb,var(--vedette) 70%,transparent);
+}
+.acte.fort:active{box-shadow:0 0 0 var(--texte)}
+.acte.rejet{color:var(--i-rose);border-color:color-mix(in srgb,var(--i-rose) 45%,transparent)}
+.acte.large{grid-column:1 / -1}
+.champ{
+  width:100%;background:transparent;border:0;font-family:"Bricolage Grotesque";font-weight:600;
+  font-size:19px;letter-spacing:-.025em;padding:var(--e3) 0;outline:0;
+}
+.champ::placeholder{color:var(--texte-3);font-weight:500}
+.apercu{display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding-top:var(--e3);border-top:1.5px dashed var(--trait);min-height:44px}
+.apercu .astuce{font-size:11.5px;color:var(--texte-2);line-height:1.5}
+.choix{display:grid;gap:8px}
+.choix button{
+  border:1.5px solid var(--trait);border-radius:var(--r-m);padding:var(--e3);text-align:left;
+  transition:border-color .2s var(--doux), background .2s var(--doux), transform .2s var(--ressort);
+}
+.choix button:active{transform:scale(.985);background:var(--surface-2);border-color:var(--texte)}
+.choix b{display:block;font-family:"Bricolage Grotesque";font-size:14.5px;font-weight:700;margin-bottom:2px;letter-spacing:-.022em}
+.choix span{font-size:12px;color:var(--texte-2);line-height:1.4}
+
+/* ---------- gestion des coins ---------- */
+.coin-ligne{
+  display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1.5px dotted var(--trait);
+}
+.coin-ligne:last-of-type{border-bottom:0}
+.pastille{
+  flex:none;width:30px;height:30px;border-radius:9px;background:var(--ink);
+  border:1.5px solid var(--texte);display:grid;place-items:center;
+  box-shadow:0 3px 8px -3px color-mix(in srgb,var(--ink) 70%,transparent);
+  transition:transform .22s var(--ressort);
+}
+.pastille:active{transform:scale(.9)}
+.pastille span{font-family:"Space Mono",monospace;font-size:9px;font-weight:700;color:#fff;opacity:.85}
+.coin-nom{
+  flex:1;min-width:0;background:var(--surface-2);border:1.5px solid var(--trait);
+  border-radius:8px;padding:8px 10px;font-size:14px;font-weight:500;outline:0;
+  transition:border-color .2s var(--doux);
+}
+.coin-nom:focus{border-color:var(--ink)}
+.coin-fleche{
+  flex:none;width:32px;height:32px;border-radius:8px;border:1.5px solid var(--trait);
+  font-family:"Space Mono",monospace;font-size:13px;color:var(--texte-2);
+  transition:background .18s var(--doux), transform .2s var(--ressort);
+}
+.coin-fleche:active:not(:disabled){background:var(--surface-2);transform:scale(.9)}
+.coin-fleche:disabled{opacity:.3}
+.coin-suppr{
+  flex:none;width:32px;height:32px;border-radius:8px;
+  border:1.5px solid color-mix(in srgb,var(--i-rose) 45%,transparent);color:var(--i-rose);font-size:15px;
+  transition:background .18s var(--doux), transform .2s var(--ressort);
+}
+.coin-suppr:active{background:color-mix(in srgb,var(--i-rose) 12%,transparent);transform:scale(.9)}
+.nuancier{display:flex;flex-wrap:wrap;gap:7px;padding:4px 0 12px 39px}
+.nuancier button{
+  width:30px;height:30px;border-radius:9px;background:var(--ink);border:1.5px solid var(--trait);
+  display:grid;place-items:center;color:transparent;font-size:14px;font-weight:700;
+  transition:transform .22s var(--ressort), box-shadow .22s var(--doux);
+}
+.nuancier button:active{transform:scale(.88)}
+.nuancier button[aria-pressed="true"]{
+  border-color:var(--texte);color:#fff;
+  box-shadow:2px 2px 0 var(--texte), 0 5px 14px -6px color-mix(in srgb,var(--ink) 75%,transparent);
+}
+.nuancier button[data-prise="1"]{opacity:.32}
+.ajout-coin{margin-top:var(--e4);padding-top:var(--e4);border-top:1.5px dashed var(--trait)}
+.note{font-size:11.5px;color:var(--texte-3);line-height:1.45;margin-top:8px;text-wrap:pretty}
+.avert{
+  border:1.5px solid var(--i-rose);border-radius:var(--r-m);padding:10px 12px;margin:var(--e3) 0;
+  font-size:12.5px;color:var(--texte);background:color-mix(in srgb,var(--i-rose) 10%,transparent);
+  line-height:1.45;
+}
+
+/* ---------- barre du bas ---------- */
+.tabs{
+  position:fixed;left:0;right:0;bottom:0;z-index:30;max-width:480px;margin:0 auto;
+  background:var(--verre-barre);
+  -webkit-backdrop-filter:var(--flou-verre);backdrop-filter:var(--flou-verre);
+  border-top:1.5px solid var(--texte);
+  box-shadow:0 -10px 30px -22px var(--ombre-douce);
+  padding:5px 2px calc(5px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,1fr);
+}
+.tabs button{
+  display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 0;font-size:9.5px;font-weight:600;color:var(--texte-3);
+  transition:color .22s var(--doux);
+}
+.tabs button .pt{width:15px;height:3px;opacity:.32;transition:opacity .22s var(--doux), width .26s var(--ressort);box-shadow:none}
+.tabs button[aria-current="page"]{color:var(--texte)}
+.tabs button[aria-current="page"] .pt{opacity:1;width:19px}
+.fab{
+  position:fixed;right:calc(50% - 240px + 16px);bottom:calc(78px + env(safe-area-inset-bottom));z-index:31;
+  width:58px;height:58px;border-radius:18px;color:#fff;font-size:27px;
+  display:grid;place-items:center;border:2px solid var(--texte);
+  background:radial-gradient(circle at 34% 26%, color-mix(in srgb,#fff 26%,var(--i-rose)), var(--i-rose) 72%);
+  box-shadow:3px 3px 0 var(--texte), 0 12px 26px -10px color-mix(in srgb,var(--i-rose) 78%,transparent);
+  transition:transform .24s var(--ressort), box-shadow .24s var(--doux);
+}
+.fab:active{transform:translate(2px,2px) scale(.93);box-shadow:0 0 0 var(--texte), 0 5px 12px -8px color-mix(in srgb,var(--i-rose) 70%,transparent)}
+@media (max-width:512px){ .fab{right:16px} }
+#toast{
+  position:fixed;left:50%;transform:translateX(-50%);bottom:calc(94px + env(safe-area-inset-bottom));z-index:200;
+  background:color-mix(in srgb,var(--texte) 92%,transparent);color:var(--papier);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  padding:10px 16px;border-radius:var(--r-m);
+  box-shadow:0 10px 30px -10px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12);
+  font-size:13px;font-weight:600;transition:opacity .25s var(--doux);pointer-events:none;max-width:88vw;text-align:center;
+}
+.paillette{
+  position:fixed;width:8px;height:8px;border-radius:2px 60% 2px 60%;z-index:300;pointer-events:none;
+  box-shadow:0 1px 3px rgba(0,0,0,.22);
+}
+@media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header class="entete">
+    <div>
+      <h1 id="titre-vue">Le cadran</h1>
+      <div class="date" id="date-jour"></div>
+    </div>
+    <div class="outils">
+      <button class="mini" id="btn-coins">Coins</button>
+      <button class="mini icone" id="btn-sauver" aria-label="Sauvegarde sur Drive" title="Sauvegarde sur Drive">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 16V7"/><path d="m8.5 10.5 3.5-3.5 3.5 3.5"/>
+          <path d="M19 16.5a3.5 3.5 0 0 0-1.4-6.7A5.5 5.5 0 0 0 6.6 11 3.5 3.5 0 0 0 6 17.9"/>
+        </svg>
+      </button>
+      <button class="mini" id="btn-annuler">Annuler</button>
+      <button class="mini" id="btn-theme">Nuit</button>
+    </div>
+  </header>
+
+  <section class="vue active" id="vue-cadran"></section>
+  <section class="vue" id="vue-vrac"></section>
+  <section class="vue" id="vue-dates"></section>
+  <section class="vue" id="vue-menage"></section>
+  <section class="vue" id="vue-pouls"></section>
+
+  <nav class="tabs" id="tabs"></nav>
+  <button class="fab" id="fab" aria-label="Attraper une idée">✚</button>
+</div>
+
+<div class="voile" id="voile"></div>
+
+<div class="feuille" id="feuille-tache"></div>
+
+<div class="feuille" id="feuille-capture">
+  <div class="prise"></div>
+  <h2>Attraper une idée</h2>
+  <input class="champ" id="champ-capture" placeholder="Dentiste demain 9h !haut ~10min #sante" autocomplete="off">
+  <div class="apercu" id="apercu-capture"></div>
+  <div class="grille-actes" style="margin-top:var(--e4)">
+    <button class="acte" data-fermer>Annuler</button>
+    <button class="acte fort" id="capture-valider">Attraper</button>
+  </div>
+</div>
+
+<div class="feuille" id="feuille-coins"></div>
+
+<div class="feuille" id="feuille-drive"></div>
+
+<div class="feuille" id="feuille-trio">
+  <div class="prise"></div>
+  <h2>Les trois du jour</h2>
+  <p style="font-size:12.5px;color:var(--texte-2);margin:6px 0 0">Trois choses, pas trente. Le reste attend sur les anneaux.</p>
+  <div id="trio-liste" style="margin-top:var(--e4)"></div>
+</div>
+
+<div class="feuille" id="feuille-blocage">
+  <div class="prise"></div>
+  <div class="eyebrow" style="margin-bottom:8px">Troisième fois</div>
+  <h2>On arrête de la repousser.</h2>
+  <p style="color:var(--texte-2);font-size:13px;margin:8px 0 var(--e4)" id="blocage-titre"></p>
+  <div class="choix">
+    <button data-blocage="decouper"><b>La couper en morceaux</b><span>Trop grosse pour démarrer. On la casse en bouts faisables.</span></button>
+    <button data-blocage="ferme"><b>Lui donner une vraie date</b><span>Aujourd'hui, pour de bon. Elle rejoint le trio.</span></button>
+    <button data-blocage="abandon"><b>Laisser tomber</b><span>Deux reports, c'est déjà une réponse.</span></button>
+  </div>
+</div>
+
+<div class="feuille" id="feuille-decoupe">
+  <div class="prise"></div>
+  <div class="eyebrow" style="margin-bottom:8px">Couper en morceaux</div>
+  <h2 id="decoupe-titre"></h2>
+  <div style="margin-top:var(--e4)">
+    <input class="saisie" id="dec-1" placeholder="Le premier bout, tout petit" style="margin-bottom:8px">
+    <input class="saisie" id="dec-2" placeholder="Le deuxième" style="margin-bottom:8px">
+    <input class="saisie" id="dec-3" placeholder="Le troisième">
+  </div>
+  <div class="grille-actes" style="margin-top:var(--e4)">
+    <button class="acte" data-fermer>Annuler</button>
+    <button class="acte fort" id="dec-valider">Créer les bouts</button>
+  </div>
+</div>
+
+<script src="js/db.js"></script>
+<script src="js/sync.js"></script>
+<script>
+/* ==========================================================================
+   KAIROS — les tâches et les coins vivent en IndexedDB, sur l'appareil.
+   Le jeu de départ n'est semé qu'au tout premier lancement.
+   ========================================================================== */
+
+/* <<PURE_START>> — logique pure, sans DOM, couverte par les gates */
+const JOURS_SEM = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+const POIDS_PRIO = { haute:3, moyenne:2, basse:1 };
+const JOUR_MS = 86400000;
+
+function slug(s){
+  return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+}
+function deuxCh(n){ return String(n).padStart(2,'0'); }
+function debutDeJour(ts){ const d = new Date(ts); d.setHours(0,0,0,0); return d.getTime(); }
+
+/* ---- coins multiples : le premier est le principal ---- */
+function coinsDe(t){ return Array.isArray(t.coins) ? t.coins : []; }
+function coinPrincipal(t){ const c = coinsDe(t); return c.length ? c[0] : null; }
+function dansCoin(t, id){ return coinsDe(t).indexOf(id) >= 0; }
+function basculerCoin(coins, id){
+  const l = Array.isArray(coins) ? coins.slice() : [];
+  const i = l.indexOf(id);
+  if(i >= 0) l.splice(i,1); else l.push(id);
+  return l;
+}
+function promouvoirCoin(coins, id){
+  const l = Array.isArray(coins) ? coins.slice() : [];
+  const i = l.indexOf(id);
+  if(i <= 0) return l;
+  l.splice(i,1); l.unshift(id);
+  return l;
+}
+
+/* ---- poussière : ce qu'on laisse traîner remonte ---- */
+function calculerPoussiere(t, maintenant){
+  if(t.statut !== 'actif') return 0;
+  const jours = Math.max(0, (maintenant - t.derniereTouche) / JOUR_MS);
+  const poids = POIDS_PRIO[t.priorite] || 1;
+  const retard = (t.prevue && t.prevue < debutDeJour(maintenant)) ? 1.6 : 1;
+  const reports = 1 + (t.reports ? t.reports.length : 0) * 0.5;
+  return Math.round(jours * poids * retard * reports * 10) / 10;
+}
+function niveauPoussiere(p){ return Math.max(0, Math.min(1, p / 26)); }
+function etatFraicheur(p){
+  if(p < 8)  return { cle:'frais', lib:'toute fraîche', crans:1 };
+  if(p < 18) return { cle:'tiede', lib:'commence à traîner', crans:2 };
+  return       { cle:'poussiere', lib:'prend la poussière', crans:3 };
+}
+function peutRepousser(t){ return (t.reports ? t.reports.length : 0) < 2; }
+
+function formaterDuree(min){
+  if(min == null) return null;
+  if(min < 60) return min + 'min';
+  const h = Math.floor(min/60), r = min%60;
+  return r ? h + 'h' + deuxCh(r) : h + 'h';
+}
+
+/* ---- date prévue d'exécution ---- */
+function versChampDate(ts){
+  if(!ts) return '';
+  const d = new Date(ts);
+  return d.getFullYear() + '-' + deuxCh(d.getMonth()+1) + '-' + deuxCh(d.getDate());
+}
+function versChampHeure(ts){
+  if(!ts) return '';
+  const d = new Date(ts);
+  if(!d.getHours() && !d.getMinutes()) return '';
+  return deuxCh(d.getHours()) + ':' + deuxCh(d.getMinutes());
+}
+function depuisChamps(dateStr, heureStr){
+  if(!dateStr) return null;
+  const p = String(dateStr).split('-').map(Number);
+  if(p.length < 3 || !p[0]) return null;
+  const h = heureStr ? String(heureStr).split(':').map(Number) : [0,0];
+  return new Date(p[0], p[1]-1, p[2], h[0] || 0, h[1] || 0, 0, 0).getTime();
+}
+function horizonDepuisDate(prevue, maintenant){
+  if(!prevue) return 'unjour';
+  const b = debutDeJour(maintenant), d = debutDeJour(prevue);
+  if(d <= b) return 'jour';
+  return (d - b <= 7*JOUR_MS) ? 'semaine' : 'unjour';
+}
+/* Regroupement de la vue Dates : les retards d'abord, le sans-date en dernier. */
+function grouperParDate(taches, maintenant){
+  const b = debutDeJour(maintenant);
+  const cles = [
+    { cle:'retard',  lib:'En retard',        test:t => t.prevue && debutDeJour(t.prevue) < b },
+    { cle:'jour',    lib:"Aujourd'hui",      test:t => t.prevue && debutDeJour(t.prevue) === b },
+    { cle:'demain',  lib:'Demain',           test:t => t.prevue && debutDeJour(t.prevue) === b + JOUR_MS },
+    { cle:'semaine', lib:'Dans la semaine',  test:t => t.prevue && debutDeJour(t.prevue) > b + JOUR_MS && debutDeJour(t.prevue) <= b + 7*JOUR_MS },
+    { cle:'apres',   lib:'Plus loin',        test:t => t.prevue && debutDeJour(t.prevue) > b + 7*JOUR_MS },
+    { cle:'sansdate',lib:'Sans date prévue', test:t => !t.prevue }
+  ];
+  const actives = taches.filter(t => t.statut === 'actif');
+  return cles.map(g => ({
+    cle:g.cle, lib:g.lib,
+    taches: actives.filter(g.test).sort((a,b2) => (a.prevue || 9e15) - (b2.prevue || 9e15) || a.rang - b2.rang)
+  })).filter(g => g.taches.length);
+}
+
+/* ---- ordre manuel ---- */
+function ordonner(liste, tri, maintenant){
+  const l = liste.slice();
+  if(tri === 'poussiere') l.sort((a,b) => (calculerPoussiere(b,maintenant) - calculerPoussiere(a,maintenant)) || (a.rang - b.rang));
+  else l.sort((a,b) => (a.rang - b.rang) || (a.cree - b.cree));
+  return l;
+}
+function deplacer(ids, id, delta){
+  const l = ids.slice(), i = l.indexOf(id);
+  if(i < 0) return l;
+  const j = Math.min(l.length-1, Math.max(0, i + delta));
+  if(i === j) return l;
+  l.splice(i,1); l.splice(j,0,id);
+  return l;
+}
+function calculerRangs(taches, ids){
+  const membres = ids.map(id => taches.find(t => t.id === id)).filter(Boolean);
+  const libres = membres.map(t => t.rang).sort((a,b) => a - b);
+  return membres.map((t,i) => ({ id:t.id, rang:libres[i] }));
+}
+
+/* ---- reprise après rechargement ----
+   Le compteur d'identifiants repart de zéro à chaque ouverture. Sans cette
+   reprise, la première tâche créée lors de la deuxième séance écraserait
+   silencieusement « t1 ». */
+function seqDepuis(taches){
+  let max = 0;
+  (taches || []).forEach(t => {
+    const m = /^t(\d+)$/.exec(t && t.id);
+    if(m){ const n = parseInt(m[1], 10); if(n > max) max = n; }
+  });
+  return max + 1;
+}
+
+/* ---- annuler : pile d'instantanés ---- */
+function instantane(taches){
+  return taches.map(t => Object.assign({}, t, { coins:coinsDe(t).slice(), reports:(t.reports||[]).slice() }));
+}
+function empiler(pile, taches, max){
+  const p = pile.slice(); p.push(instantane(taches));
+  while(p.length > max) p.shift();
+  return p;
+}
+function depiler(pile){
+  const p = pile.slice();
+  return { pile:p, dernier: p.length ? p.pop() : null };
+}
+
+/* ---- gestion des coins ----
+   L'ordre de cette liste est l'ordre des anneaux, du centre vers l'extérieur. */
+const ENCRES_NOMS = ['rose','bleu','soleil','menthe','mandarine','violet','aqua'];
+
+function encresLibres(categories, tous){
+  const prises = categories.map(c => c.encre);
+  return tous.filter(e => prises.indexOf(e) < 0);
+}
+function encreProposee(categories, tous){
+  const libres = encresLibres(categories, tous);
+  return libres.length ? libres[0] : tous[categories.length % tous.length];
+}
+function idUnique(categories, nom){
+  const racine = slug(nom) || 'coin';
+  let id = racine, n = 2;
+  while(categories.some(c => c.id === id)){ id = racine + '-' + n; n++; }
+  return id;
+}
+function creerCoin(categories, nom, encreNom){
+  const propre = String(nom).replace(/\s+/g,' ').trim();
+  if(!propre) return { categories:categories.slice(), erreur:'Il faut un nom.' };
+  if(categories.some(c => slug(c.nom) === slug(propre))) return { categories:categories.slice(), erreur:'Ce coin existe déjà.' };
+  const l = categories.slice();
+  l.push({ id:idUnique(categories, propre), nom:propre, encre:encreNom || encreProposee(categories, ENCRES_NOMS) });
+  return { categories:l, erreur:null };
+}
+function renommerCoin(categories, id, nom){
+  const propre = String(nom).replace(/\s+/g,' ').trim();
+  if(!propre) return categories.slice();
+  return categories.map(c => c.id === id ? Object.assign({}, c, { nom:propre }) : c);
+}
+function teindreCoin(categories, id, encreNom){
+  return categories.map(c => c.id === id ? Object.assign({}, c, { encre:encreNom }) : c);
+}
+function supprimerCoin(categories, id){ return categories.filter(c => c.id !== id); }
+function deplacerCoin(categories, id, delta){
+  const ids = deplacer(categories.map(c => c.id), id, delta);
+  return ids.map(i => categories.find(c => c.id === i));
+}
+/* Supprimer un coin ne supprime jamais une tâche : celles qui perdent leur
+   dernier coin retournent en vrac plutôt que de disparaître en silence. */
+function retirerCoinDesTaches(taches, id){
+  return taches.map(t => {
+    if(!dansCoin(t, id)) return t;
+    const coins = coinsDe(t).filter(c => c !== id);
+    const majeur = Object.assign({}, t, { coins:coins });
+    if(!coins.length && t.statut === 'actif'){ majeur.statut = 'envrac'; majeur.engage = false; }
+    return majeur;
+  });
+}
+function compterDansCoin(taches, id){
+  return taches.filter(t => t.statut !== 'abandon' && dansCoin(t, id)).length;
+}
+function orphelinsSiSuppression(taches, id){
+  return taches.filter(t => t.statut === 'actif' && dansCoin(t, id) && coinsDe(t).length === 1).length;
+}
+
+/* ======================= GÉOMÉTRIE DU CADRAN =======================
+   Un anneau par coin. Un arc par tâche. Deux échelles, deux sens :
+   - la longueur d'un arc porte la durée estimée de la tâche ;
+   - l'étendue totale d'un anneau est mise à l'échelle du coin le plus
+     chargé, donc un anneau court signale un coin léger.
+   Les arcs sont centrés sur midi pour que le déséquilibre saute aux yeux. */
+function poidsTache(t){ return Math.max(10, Math.min(180, t.dureeEstimee || 20)); }
+
+function pointCercle(cx, cy, r, deg){
+  const a = (deg - 90) * Math.PI / 180;
+  return { x: cx + r*Math.cos(a), y: cy + r*Math.sin(a) };
+}
+function n3(v){ return Math.round(v*1000)/1000; }
+/* Mélange deux couleurs hexadécimales. Sert à donner du volume aux arcs :
+   éclairci vers le centre du cadran, assombri vers le bord extérieur. */
+function versRVB(hex){
+  let h = String(hex).trim().replace('#','');
+  if(h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+  if(!/^[0-9a-fA-F]{6}$/.test(h)) return null;
+  return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
+}
+function melanger(hexA, hexB, part){
+  const a = versRVB(hexA), b = versRVB(hexB);
+  if(!a || !b) return String(hexA);
+  const k = Math.max(0, Math.min(1, part));
+  return '#' + a.map((v,i) => Math.round(v + (b[i]-v)*k).toString(16).padStart(2,'0')).join('');
+}
+function arcAnnulaire(cx, cy, ri, re, a0, a1){
+  const grand = Math.abs(a1 - a0) > 180 ? 1 : 0;
+  const p1 = pointCercle(cx,cy,re,a0), p2 = pointCercle(cx,cy,re,a1);
+  const p3 = pointCercle(cx,cy,ri,a1), p4 = pointCercle(cx,cy,ri,a0);
+  return 'M' + n3(p1.x) + ' ' + n3(p1.y)
+    + ' A' + n3(re) + ' ' + n3(re) + ' 0 ' + grand + ' 1 ' + n3(p2.x) + ' ' + n3(p2.y)
+    + ' L' + n3(p3.x) + ' ' + n3(p3.y)
+    + ' A' + n3(ri) + ' ' + n3(ri) + ' 0 ' + grand + ' 0 ' + n3(p4.x) + ' ' + n3(p4.y) + ' Z';
+}
+
+const CADRAN = { rayonMax:190, rayonMinIdeal:56, epaisseurMax:22, epaisseurMin:7, rayonMinPlancher:26, ecart:4, angleMax:318, ecartAngle:2.6 };
+
+/* L'épaisseur n'est pas figée : elle se calcule pour que le dernier anneau
+   tienne toujours dans le cadran, quel que soit le nombre de coins. */
+function configCadran(n, base){
+  const o = Object.assign({}, CADRAN, base || {});
+  const nb = Math.max(1, n);
+  let ecart = nb > 10 ? 2 : o.ecart;
+  let rMin = o.rayonMinIdeal;
+  const calc = () => Math.floor((o.rayonMax - rMin - (nb-1)*ecart) / nb);
+  let ep = calc();
+  /* si les anneaux deviennent trop fins, on grignote le noyau avant tout */
+  if(ep < o.epaisseurMin){ rMin = o.rayonMinPlancher; ep = calc(); }
+  ep = Math.min(o.epaisseurMax, Math.max(2, ep));
+  /* garde-fou : quoi qu'il arrive, le dernier anneau reste dans le cadran */
+  while(rMin + nb*ep + (nb-1)*ecart > o.rayonMax && ep > 1) ep--;
+  return { rayonMin:rMin, epaisseur:ep, ecart:ecart, angleMax:o.angleMax, ecartAngle:o.ecartAngle };
+}
+
+function construireAnneaux(coins, taches, tri, maintenant, opts){
+  const o = Object.assign(configCadran(coins.length), opts || {});
+  const paquets = coins.map(c => ({
+    coin: c,
+    taches: ordonner(taches.filter(t => t.statut === 'actif' && dansCoin(t, c.id)), tri, maintenant)
+  }));
+  const totaux = paquets.map(p => p.taches.reduce((s,t) => s + poidsTache(t), 0));
+  const maxT = Math.max(1, Math.max.apply(null, totaux.concat([1])));
+
+  return paquets.map((p, i) => {
+    const rInt = o.rayonMin + i*(o.epaisseur + o.ecart);
+    const rExt = rInt + o.epaisseur;
+    const total = totaux[i];
+    const n = p.taches.length;
+    const etendue = total ? (total / maxT) * o.angleMax : 0;
+    const trous = n > 1 ? (n-1) * o.ecartAngle : 0;
+    const utile = Math.max(0, etendue - trous);
+    let a = -etendue / 2;
+    const segments = p.taches.map(t => {
+      const part = total ? (poidsTache(t) / total) * utile : 0;
+      const seg = { id:t.id, tache:t, a0:n3(a), a1:n3(a + part) };
+      a += part + o.ecartAngle;
+      return seg;
+    });
+    return { coin:p.coin, rInt:rInt, rExt:rExt, total:total, etendue:n3(etendue), segments:segments };
+  });
+}
+
+/* ---- capture en langage naturel ---- */
+function analyserCapture(texte, ctx){
+  const maintenant = ctx.maintenant;
+  const cats = ctx.categories || [];
+  let reste = ' ' + String(texte).replace(/\s+/g,' ').trim() + ' ';
+  const res = { titre:'', coins:[], priorite:'moyenne', dureeEstimee:null, prevue:null, horizon:'unjour' };
+
+  const mp = reste.match(/\s!(haute?|urgent[e]?|moyen(?:ne)?|bas(?:se)?)\b/i);
+  if(mp){
+    const v = mp[1].toLowerCase();
+    res.priorite = /^(haut|urgent)/.test(v) ? 'haute' : (/^moyen/.test(v) ? 'moyenne' : 'basse');
+    reste = reste.replace(mp[0], ' ');
+  }
+  const md = reste.match(/\s~(\d+)\s*(min|m|h|heures?)\b/i);
+  if(md){
+    const n = parseInt(md[1],10);
+    res.dureeEstimee = /^h|^heure/i.test(md[2]) ? n*60 : n;
+    reste = reste.replace(md[0], ' ');
+  }
+  let mc; const rc = /\s#([a-zA-Z0-9\u00C0-\u017F-]+)/;
+  while((mc = reste.match(rc))){
+    const cible = slug(mc[1]);
+    const trouve = cats.find(c => slug(c.nom) === cible || slug(c.nom).startsWith(cible) || c.id === cible);
+    if(trouve && res.coins.indexOf(trouve.id) < 0) res.coins.push(trouve.id);
+    reste = reste.replace(mc[0], ' ');
+  }
+  let jour = null;
+  const base = debutDeJour(maintenant);
+  const mr = reste.match(/\s(aujourd'hui|auj|demain|apr[eè]s-demain)\b/i);
+  if(mr){
+    const v = mr[1].toLowerCase();
+    jour = base + (v.startsWith('demain') ? JOUR_MS : (v.indexOf('demain') > 0 ? 2*JOUR_MS : 0));
+    reste = reste.replace(mr[0], ' ');
+  }
+  if(jour === null){
+    const ms = reste.match(new RegExp('\\s(' + JOURS_SEM.slice(1).concat('dimanche').join('|') + ')\\b','i'));
+    if(ms){
+      const cible = JOURS_SEM.indexOf(ms[1].toLowerCase());
+      const actuel = new Date(base).getDay();
+      let delta = (cible - actuel + 7) % 7; if(delta === 0) delta = 7;
+      jour = base + delta*JOUR_MS;
+      reste = reste.replace(ms[0], ' ');
+    }
+  }
+  if(jour === null){
+    const mj = reste.match(/\s(\d{1,2})\/(\d{1,2})\b/);
+    if(mj){
+      const d = new Date(base); d.setMonth(parseInt(mj[2],10)-1, parseInt(mj[1],10));
+      if(d.getTime() < base) d.setFullYear(d.getFullYear()+1);
+      jour = d.getTime();
+      reste = reste.replace(mj[0], ' ');
+    }
+  }
+  const mh = reste.match(/\s(\d{1,2})h(\d{2})?\b/);
+  if(mh){
+    if(jour === null) jour = base;
+    jour += parseInt(mh[1],10)*3600000 + (mh[2] ? parseInt(mh[2],10)*60000 : 0);
+    reste = reste.replace(mh[0], ' ');
+  }
+  res.prevue = jour;
+  res.horizon = horizonDepuisDate(jour, maintenant);
+  res.titre = reste.replace(/\s+/g,' ').trim();
+  return res;
+}
+
+function placeParCoin(taches, maintenant){
+  const acc = {};
+  taches.filter(t => t.statut === 'actif').forEach(t => {
+    const l = coinsDe(t);
+    (l.length ? l : ['sans']).forEach(k => {
+      acc[k] = acc[k] || { id:k, nb:0, minutes:0, poussiere:0, partagees:0 };
+      acc[k].nb++;
+      acc[k].minutes += t.dureeEstimee || 0;
+      acc[k].poussiere += calculerPoussiere(t, maintenant);
+      if(l.length > 1) acc[k].partagees++;
+    });
+  });
+  return Object.values(acc).sort((a,b) => b.nb - a.nb);
+}
+function topOubliees(taches, n, maintenant){
+  return taches.filter(t => t.statut === 'actif')
+    .map(t => ({ t:t, d:calculerPoussiere(t, maintenant) }))
+    .sort((a,b) => b.d - a.d).slice(0, n);
+}
+function fluxJournalier(taches, jours, maintenant){
+  const base = debutDeJour(maintenant), out = [];
+  for(let i = jours-1; i >= 0; i--){
+    const j = base - i*JOUR_MS;
+    let ajout = 0, fini = 0;
+    taches.forEach(t => {
+      if(debutDeJour(t.cree) === j) ajout++;
+      if(t.termine && debutDeJour(t.termine) === j) fini++;
+    });
+    out.push({ jour:j, ajout:ajout, fini:fini });
+  }
+  return out;
+}
+/* <<PURE_END>> */
+
+/* ---------- store réactif ---------- */
+const abonnes = new Map();
+const etat = {
+  theme:'clair', vue:'cadran', tri:'perso', maintenant:Date.now(),
+  taches:[], categories:[], rangement:{}, pile:[],
+  arcChoisi:null, coinFiltre:null, cibleTache:null, cibleBlocage:null, cibleDecoupe:null,
+  coinEdite:null, nouvelleEncre:null, coinASupprimer:null,
+  drive:{ url:'', auto:false, derniere:null, message:'', aConfirmer:null }
+};
+const PILE_MAX = 25;
+const CLES_PERSISTEES = ['taches', 'categories', 'theme'];
+function ecrire(patch){
+  const cles = Object.keys(patch);
+  cles.forEach(k => { etat[k] = patch[k]; });
+  const vus = new Set();
+  cles.forEach(k => (abonnes.get(k) || []).forEach(f => { if(!vus.has(f)){ vus.add(f); f(); } }));
+  /* Toute mutation de l'app passe par ici : c'est le seul endroit où
+     brancher la mémoire. La pile d'annulation, elle, reste volatile. */
+  if(cles.some(k => CLES_PERSISTEES.indexOf(k) >= 0)) planifierSauvegarde();
+}
+function surCles(cles, fn){
+  cles.forEach(k => { if(!abonnes.has(k)) abonnes.set(k, []); abonnes.get(k).push(fn); });
+  fn();
+}
+
+/* ---------- encres ---------- */
+const ENCRES = {
+  rose:      { clair:'#F5216B', sombre:'#FF6E9B' },
+  bleu:      { clair:'#1D4ED8', sombre:'#7EA0FF' },
+  soleil:    { clair:'#D98A00', sombre:'#F5BE3C' },
+  menthe:    { clair:'#009B74', sombre:'#35D6A6' },
+  mandarine: { clair:'#EF5A17', sombre:'#FF9257' },
+  violet:    { clair:'#6B37F0', sombre:'#AE93FF' },
+  aqua:      { clair:'#0090C7', sombre:'#48CBF0' }
+};
+function encre(nom){
+  const e = ENCRES[nom] || ENCRES.violet;
+  return etat.theme === 'sombre' ? e.sombre : e.clair;
+}
+
+const CATEGORIES = [
+  { id:'maison',  nom:'Maison',           encre:'violet' },
+  { id:'famille', nom:'Famille',          encre:'rose' },
+  { id:'courses', nom:'Courses',          encre:'menthe' },
+  { id:'sante',   nom:'Santé',            encre:'aqua' },
+  { id:'projets', nom:'Bidouilles IA',    encre:'bleu' },
+  { id:'amis',    nom:'Amis & sorties',   encre:'soleil' },
+  { id:'papiers', nom:'Papiers & argent', encre:'mandarine' }
+];
+
+let SEQ = 1;
+function tache(o){
+  const n = etat.maintenant, id = 't' + SEQ, rang = SEQ*10;
+  SEQ++;
+  return Object.assign({
+    id:id, rang:rang, coins:[], titre:'', statut:'actif',
+    cree:n, prevue:null, horizon:'unjour', priorite:'moyenne',
+    dureeEstimee:null, reports:[], derniereTouche:n, engage:false, termine:null, parent:null
+  }, o);
+}
+function jAvant(d){ return etat.maintenant - d*JOUR_MS; }
+function jApres(d, h){ const t = debutDeJour(etat.maintenant) + d*JOUR_MS; return h ? t + h*3600000 : t; }
+
+function semer(){
+  const T = [
+    /* --- les trois du jour --- */
+    tache({coins:['sante'],titre:'Prendre rendez-vous chez le dentiste',priorite:'haute',horizon:'jour',prevue:jApres(0,9),dureeEstimee:10,cree:jAvant(23),derniereTouche:jAvant(21),reports:[jAvant(16),jAvant(9)],engage:true}),
+    tache({coins:['famille','amis'],titre:'Réserver le resto pour l\'anniversaire de maman',priorite:'haute',horizon:'jour',prevue:jApres(0,15),dureeEstimee:15,cree:jAvant(7),derniereTouche:jAvant(5),engage:true}),
+    tache({coins:['courses'],titre:'Les courses de la semaine',priorite:'moyenne',horizon:'jour',prevue:jApres(0,18),dureeEstimee:50,cree:jAvant(1),derniereTouche:jAvant(0),engage:true}),
+
+    /* --- aujourd'hui et retards --- */
+    tache({coins:['maison','papiers'],titre:'Rappeler le garage pour le contrôle technique',priorite:'haute',horizon:'jour',prevue:jApres(-2),dureeEstimee:20,cree:jAvant(14),derniereTouche:jAvant(12),reports:[jAvant(8)]}),
+    tache({coins:['famille'],titre:'Inscrire les enfants au stage de Toussaint',priorite:'haute',horizon:'jour',prevue:jApres(-1),dureeEstimee:30,cree:jAvant(12),derniereTouche:jAvant(11)}),
+    tache({coins:['amis'],titre:'Répondre à Karim pour le week-end aux Ardennes',priorite:'moyenne',horizon:'jour',prevue:jApres(0),dureeEstimee:5,cree:jAvant(3),derniereTouche:jAvant(3)}),
+
+    /* --- cette semaine --- */
+    tache({coins:['papiers','maison'],titre:'Déclarer le dégât des eaux à l\'assurance',priorite:'haute',horizon:'semaine',prevue:jApres(2),dureeEstimee:40,cree:jAvant(9),derniereTouche:jAvant(9)}),
+    tache({coins:['famille'],titre:'Commander le gâteau',priorite:'moyenne',horizon:'semaine',prevue:jApres(2,19),dureeEstimee:15,cree:jAvant(4),derniereTouche:jAvant(3)}),
+    tache({coins:['courses'],titre:'Racheter des filtres à café',priorite:'basse',horizon:'semaine',prevue:jApres(3),dureeEstimee:5,cree:jAvant(4),derniereTouche:jAvant(4)}),
+    tache({coins:['amis'],titre:'Réserver le padel avec Thomas',priorite:'moyenne',horizon:'semaine',prevue:jApres(4),dureeEstimee:10,cree:jAvant(2),derniereTouche:jAvant(2)}),
+    tache({coins:['sante'],titre:'Renouveler l\'ordonnance',priorite:'moyenne',horizon:'semaine',prevue:jApres(5),dureeEstimee:10,cree:jAvant(2),derniereTouche:jAvant(2)}),
+    tache({coins:['projets'],titre:'Reprendre le backend de VAULT',priorite:'moyenne',horizon:'semaine',prevue:jApres(6),dureeEstimee:180,cree:jAvant(17),derniereTouche:jAvant(15),reports:[jAvant(10)]}),
+
+    /* --- un jour, peut-être --- */
+    tache({coins:['maison'],titre:'Détartrer la machine à café',priorite:'basse',horizon:'unjour',dureeEstimee:15,cree:jAvant(19),derniereTouche:jAvant(18)}),
+    tache({coins:['projets'],titre:'Mettre CHRONOS en ligne',priorite:'basse',horizon:'unjour',dureeEstimee:20,cree:jAvant(26),derniereTouche:jAvant(24)}),
+    tache({coins:['papiers'],titre:'Résilier l\'abonnement salle de sport',priorite:'moyenne',horizon:'unjour',dureeEstimee:10,cree:jAvant(22),derniereTouche:jAvant(20)}),
+    tache({coins:['papiers','sante'],titre:'Comparer les mutuelles',priorite:'moyenne',horizon:'unjour',prevue:jApres(16),dureeEstimee:60,cree:jAvant(21),derniereTouche:jAvant(19)}),
+    tache({coins:['amis'],titre:'Organiser une soirée jeux',priorite:'basse',horizon:'unjour',cree:jAvant(34),derniereTouche:jAvant(31),reports:[jAvant(20)],dureeEstimee:30}),
+    tache({coins:['maison'],titre:'Refaire les joints de la douche',priorite:'basse',horizon:'unjour',cree:jAvant(29),derniereTouche:jAvant(27),dureeEstimee:90}),
+    tache({coins:['famille','maison'],titre:'Trier les photos des vacances',priorite:'basse',horizon:'unjour',cree:jAvant(41),derniereTouche:jAvant(40),dureeEstimee:90}),
+    tache({coins:['maison'],titre:'Planter les bulbes de printemps',priorite:'basse',horizon:'unjour',cree:jAvant(36),derniereTouche:jAvant(33),dureeEstimee:45}),
+    tache({coins:['maison'],titre:'Trier la cave',priorite:'basse',horizon:'unjour',cree:jAvant(52),derniereTouche:jAvant(48),reports:[jAvant(30)],dureeEstimee:120}),
+
+    /* --- en vrac, sans coin --- */
+    tache({titre:'Vérifier l\'assurance du vélo',statut:'envrac',cree:jAvant(3),derniereTouche:jAvant(3)}),
+    tache({titre:'Idée cadeau : un cours de cuisine',statut:'envrac',cree:jAvant(1),derniereTouche:jAvant(1)}),
+    tache({titre:'Regarder les billets de train pour Paris',statut:'envrac',cree:jAvant(0),derniereTouche:jAvant(0)}),
+    tache({titre:'Changer l\'ampoule du couloir',statut:'envrac',cree:jAvant(5),derniereTouche:jAvant(5)}),
+    tache({titre:'Demander un devis pour la haie',statut:'envrac',cree:jAvant(2),derniereTouche:jAvant(2)}),
+    tache({titre:'Voir si le passeport de Léa expire',statut:'envrac',cree:jAvant(1),derniereTouche:jAvant(1)}),
+    tache({titre:'Idée week-end : la Zélande en octobre',statut:'envrac',cree:jAvant(0),derniereTouche:jAvant(0)}),
+
+    /* --- déjà barrées --- */
+    tache({coins:['courses'],titre:'Passer au pressing',statut:'fini',termine:jAvant(1),cree:jAvant(3),derniereTouche:jAvant(1)}),
+    tache({coins:['maison'],titre:'Faire le plein de granulés',statut:'fini',termine:jAvant(1),cree:jAvant(4),derniereTouche:jAvant(1)}),
+    tache({coins:['amis'],titre:'Appeler Thomas',statut:'fini',termine:jAvant(2),cree:jAvant(3),derniereTouche:jAvant(2)}),
+    tache({coins:['papiers'],titre:'Payer la taxe communale',statut:'fini',termine:jAvant(2),cree:jAvant(6),derniereTouche:jAvant(2)}),
+    tache({coins:['sante'],titre:'Séance kiné',statut:'fini',termine:jAvant(3),cree:jAvant(12),derniereTouche:jAvant(3)}),
+    tache({coins:['projets'],titre:'Finir la maquette Orbita',statut:'fini',termine:jAvant(4),cree:jAvant(9),derniereTouche:jAvant(4)}),
+    tache({coins:['maison'],titre:'Monter l\'étagère du salon',statut:'fini',termine:jAvant(5),cree:jAvant(11),derniereTouche:jAvant(5)}),
+    tache({coins:['famille'],titre:'Réunion parents-profs',statut:'fini',termine:jAvant(6),cree:jAvant(10),derniereTouche:jAvant(6)}),
+    tache({coins:['papiers'],titre:'Rendez-vous à la banque',statut:'fini',termine:jAvant(8),cree:jAvant(14),derniereTouche:jAvant(8)})
+  ];
+  ecrire({ taches:T, categories:CATEGORIES });
+}
+
+/* ---------- mémoire ----------
+   Écriture différée : dix gestes rapprochés ne déclenchent qu'un seul
+   passage sur le disque. Tant que la mémoire n'est pas relue, on
+   n'enregistre rien — sinon l'état vide du démarrage écraserait tout. */
+let memoirePrete = false;
+let minuteurMemoire = null;
+let sauvegardeEnCours = false;
+
+function planifierSauvegarde(){
+  if(!memoirePrete || !window.KairosDB) return;
+  clearTimeout(minuteurMemoire);
+  minuteurMemoire = setTimeout(sauvegarder, 400);
+}
+async function sauvegarder(){
+  if(!memoirePrete || !window.KairosDB || sauvegardeEnCours) return;
+  sauvegardeEnCours = true;
+  try {
+    await KairosDB.enregistrer(etat.taches, etat.categories, {
+      theme: etat.theme,
+      seq: SEQ,
+      'amorce-faite': true
+    });
+  } catch(e){
+    console.error('Kairos : enregistrement impossible', e);
+    alerte('Mémoire indisponible — tes changements ne sont pas gardés.');
+  } finally {
+    sauvegardeEnCours = false;
+  }
+  /* La copie Drive suit l'enregistrement local, jamais l'inverse : le
+     disque d'abord, le réseau ensuite et sans bloquer. */
+  if(window.KairosSync) KairosSync.planifier(6000);
+}
+/* Filet de dernière seconde : si l'app se ferme pendant le délai d'attente,
+   on force l'écriture au lieu de perdre le geste. */
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'hidden' && minuteurMemoire){
+    clearTimeout(minuteurMemoire); sauvegarder();
+  }
+});
+
+/* ---------- sélecteurs ---------- */
+const S = {
+  coins: () => etat.categories,
+  coin: id => etat.categories.find(c => c.id === id),
+  actives: () => etat.taches.filter(t => t.statut === 'actif'),
+  vrac: () => etat.taches.filter(t => t.statut === 'envrac').sort((a,b) => a.cree - b.cree),
+  finies: () => etat.taches.filter(t => t.statut === 'fini'),
+  trio: () => ordonner(etat.taches.filter(t => t.engage && t.statut !== 'abandon'), 'perso', etat.maintenant)
+};
+function trouver(id){ return etat.taches.find(t => t.id === id); }
+function majTaches(){ ecrire({ taches: etat.taches.slice() }); }
+function toucher(t){ t.derniereTouche = Date.now(); }
+function encreDe(t){ const c = S.coin(coinPrincipal(t)); return c ? encre(c.encre) : 'var(--texte-3)'; }
+/* Les coins voyagent avec les tâches dans la pile d'annulation. Sans cette
+   seconde pile, supprimer un coin puis annuler ramenait les tâches mais
+   pas le coin : elles pointaient alors vers un coin disparu. */
+let pileCoins = [];
+function memoriser(){
+  etat.pile = empiler(etat.pile, etat.taches, PILE_MAX);
+  pileCoins.push(etat.categories.map(c => Object.assign({}, c)));
+  while(pileCoins.length > PILE_MAX) pileCoins.shift();
+}
+function annuler(){
+  const r = depiler(etat.pile);
+  if(!r.dernier){ alerte('Rien à annuler.'); return; }
+  etat.pile = r.pile;
+  const coins = pileCoins.pop();
+  ecrire(coins ? { taches:r.dernier, categories:coins } : { taches:r.dernier });
+  alerte('Annulé.');
+}
+
+/* ---------- filtre du cadran ---------- */
+function tachesDuCadran(){
+  let l = S.actives();
+  if(etat.tri === 'jour') l = l.filter(t => t.horizon === 'jour' || (t.prevue && debutDeJour(t.prevue) <= debutDeJour(etat.maintenant)));
+  else if(etat.tri === 'semaine') l = l.filter(t => t.horizon === 'jour' || t.horizon === 'semaine' || (t.prevue && debutDeJour(t.prevue) <= debutDeJour(etat.maintenant) + 7*JOUR_MS));
+  return l;
+}
+
+/* ---------- actions ---------- */
+function basculerFini(id, source){
+  const t = trouver(id); if(!t) return;
+  memoriser();
+  if(t.statut === 'fini'){ t.statut = 'actif'; t.termine = null; }
+  else {
+    t.statut = 'fini'; t.termine = Date.now(); t.engage = false;
+    if(source) paillettes(source);
+    alerte(['Barré.','Une de moins.','Réglé.','Fait.'][Math.floor(Math.random()*4)]);
+  }
+  toucher(t); majTaches();
+}
+function engager(id){
+  const t = trouver(id); if(!t) return;
+  if(S.trio().length >= 3 && !t.engage){ alerte('Trois, pas quatre. Libère une place d\'abord.'); return; }
+  memoriser();
+  t.engage = true; t.horizon = 'jour';
+  if(!t.prevue) t.prevue = debutDeJour(Date.now()) + 9*3600000;
+  toucher(t); majTaches();
+  alerte('Dans le trio.');
+}
+function desengager(id){ const t = trouver(id); if(t){ memoriser(); t.engage = false; toucher(t); majTaches(); } }
+function repousser(id){
+  const t = trouver(id); if(!t) return;
+  if(!peutRepousser(t)){ ecrire({ cibleBlocage:id }); ouvrirFeuille('feuille-blocage'); return; }
+  memoriser();
+  t.reports.push(Date.now());
+  const h = t.prevue ? (t.prevue - debutDeJour(t.prevue)) : 9*3600000;
+  t.prevue = debutDeJour(Date.now()) + JOUR_MS + h;
+  t.horizon = horizonDepuisDate(t.prevue, Date.now());
+  t.engage = false; toucher(t); majTaches();
+  alerte('À demain, alors.');
+}
+function laisserTomber(id){ const t = trouver(id); if(t){ memoriser(); t.statut = 'abandon'; t.engage = false; toucher(t); majTaches(); } }
+function definirDate(id, ts){
+  const t = trouver(id); if(!t) return;
+  memoriser();
+  t.prevue = ts;
+  t.horizon = horizonDepuisDate(ts, Date.now());
+  if(t.horizon !== 'jour') t.engage = false;
+  toucher(t); majTaches();
+}
+function ranger(id, cible){
+  const t = trouver(id); if(!t) return;
+  memoriser();
+  t.coins = (etat.rangement[id] || []).slice();
+  t.statut = 'actif'; toucher(t);
+  if(cible === 'jour'){ t.prevue = debutDeJour(Date.now()) + 9*3600000; t.horizon = 'jour'; if(S.trio().length < 3) t.engage = true; }
+  else { t.prevue = debutDeJour(Date.now()) + 3*JOUR_MS + 9*3600000; t.horizon = 'semaine'; }
+  majTaches();
+}
+function deplacerDansCoin(id, delta){
+  const t = trouver(id); if(!t) return;
+  const cid = coinPrincipal(t);
+  if(!cid){ alerte('Sans coin, pas d\'ordre.'); return; }
+  const ids = ordonner(S.actives().filter(x => dansCoin(x, cid)), 'perso', etat.maintenant).map(x => x.id);
+  memoriser();
+  calculerRangs(etat.taches, deplacer(ids, id, delta)).forEach(r => { const x = trouver(r.id); if(x) x.rang = r.rang; });
+  majTaches();
+}
+
+/* ---------- rendu : le cadran ---------- */
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function libDate(ts){
+  if(!ts) return null;
+  const b = debutDeJour(etat.maintenant), d = debutDeJour(ts);
+  const dj = Math.round((d - b)/JOUR_MS);
+  const h = new Date(ts);
+  const heure = (h.getHours() || h.getMinutes()) ? ' ' + h.getHours() + 'h' + (h.getMinutes() ? deuxCh(h.getMinutes()) : '') : '';
+  if(dj === 0) return "auj." + heure;
+  if(dj === 1) return "demain" + heure;
+  if(dj < 0) return Math.abs(dj) + "j de retard";
+  if(dj < 7) return JOURS_SEM[new Date(d).getDay()] + heure;
+  return new Date(d).toLocaleDateString('fr-BE', { day:'numeric', month:'short' }) + heure;
+}
+function jaugeFraicheur(crans){
+  let s = '<span class="jf">';
+  for(let i = 1; i <= 3; i++) s += '<i class="' + (i <= crans ? 'on' : '') + '"></i>';
+  return s + '</span>';
+}
+
+function svgCadran(){
+  const C = 200, taches = tachesDuCadran();
+  const anneaux = construireAnneaux(S.coins(), taches, etat.tri === 'poussiere' ? 'poussiere' : 'perso', etat.maintenant);
+  let s = '<svg viewBox="0 0 400 400" role="img" aria-label="Cadran des tâches par coin">';
+
+  if(!anneaux.length){
+    s += '<circle cx="' + C + '" cy="' + C + '" r="118" fill="none" stroke="var(--trait)" stroke-width="1.5" stroke-dasharray="5 6"/>';
+    s += '<text x="' + C + '" y="' + C + '" text-anchor="middle" style="font-size:11px;fill:var(--texte-3)">Aucun coin — commence par en créer un</text>';
+    return s + '</svg>';
+  }
+
+  /* Un dégradé par encre, en coordonnées du cadran : chaque arc s'éclaircit
+     vers le noyau et s'assombrit vers le bord. Les anneaux gagnent du relief
+     sans qu'aucun arc ne change de couleur d'identité. */
+  const encresVues = [];
+  anneaux.forEach(an => { if(encresVues.indexOf(an.coin.encre) < 0) encresVues.push(an.coin.encre); });
+  s += '<defs>' + encresVues.map(nom => {
+    const c = encre(nom);
+    return '<radialGradient id="kg-' + nom + '" gradientUnits="userSpaceOnUse" cx="' + C + '" cy="' + C + '" r="190">'
+      + '<stop offset="0" stop-color="' + melanger(c, '#FFFFFF', 0.24) + '"/>'
+      + '<stop offset="0.58" stop-color="' + c + '"/>'
+      + '<stop offset="1" stop-color="' + melanger(c, '#000000', 0.16) + '"/>'
+      + '</radialGradient>';
+  }).join('') + '</defs>';
+
+  let rangArc = 0;
+  anneaux.forEach(an => {
+    const ink = encre(an.coin.encre);
+    const rMed = (an.rInt + an.rExt)/2;
+    const ep = an.rExt - an.rInt;
+    /* la piste montre l'anneau même vide : un coin sans tâche reste visible */
+    s += '<circle cx="' + C + '" cy="' + C + '" r="' + n3(rMed) + '" fill="none" stroke="' + ink + '" stroke-opacity=".13" stroke-width="' + n3(ep) + '"/>';
+
+    an.segments.forEach(seg => {
+      const t = seg.tache;
+      const p = calculerPoussiere(t, etat.maintenant);
+      const niv = niveauPoussiere(p);
+      const d = arcAnnulaire(C, C, an.rInt, an.rExt, seg.a0, seg.a1);
+      const classes = 'arc' + (t.engage ? ' engage' : '') + (etat.arcChoisi === t.id ? ' choisi' : '');
+      /* le retard du déploiement, lu par le CSS ; sans la classe « anime »
+         sur le cadran, il ne sert à rien */
+      const retard = ' style="animation-delay:' + (rangArc++ * 22) + 'ms"';
+      s += '<path class="' + classes + '" d="' + d + '" fill="url(#kg-' + an.coin.encre + ')" fill-opacity="' + (1 - niv*0.45).toFixed(2) + '" data-arc="' + t.id + '"' + retard + '/>';
+      /* bandeau d'alerte au bord extérieur quand la tâche prend la poussière */
+      if(niv > 0.55){
+        s += '<path class="alerte-arc" d="' + arcAnnulaire(C, C, an.rExt - Math.min(3.5, ep/3.5), an.rExt, seg.a0, seg.a1) + '" fill="' + encre('rose') + '"/>';
+      }
+      /* zone de touche élargie, invisible : le doigt vise large */
+      s += '<path class="arc-touche" d="' + arcAnnulaire(C, C, an.rInt - 2.5, an.rExt + 2.5, seg.a0 - 1, seg.a1 + 1) + '" data-arc="' + t.id + '"/>';
+    });
+  });
+
+  /* noyau : les trois du jour, dimensionné sur le premier anneau */
+  const trio = S.trio();
+  const rN = Math.max(28, anneaux[0].rInt - 8);
+  s += '<circle class="noyau-fond" cx="' + C + '" cy="' + C + '" r="' + n3(rN) + '" data-noyau="1"/>';
+  for(let i = 0; i < 3; i++){
+    const t = trio[i];
+    const a0 = -90 + i*120 + 4, a1 = -90 + (i+1)*120 - 4;
+    s += '<path class="creneau-arc" d="' + arcAnnulaire(C, C, rN - 11, rN - 3, a0, a1) + '" fill="' + (t ? encreDe(t) : 'var(--trait)') + '" data-noyau="1"/>';
+  }
+  s += '<text x="' + C + '" y="' + (C - 4) + '" text-anchor="middle" style="font-family:\'Bricolage Grotesque\';font-size:23px;font-weight:800;fill:var(--texte)" data-noyau="1">' + trio.length + '/3</text>';
+  s += '<text x="' + C + '" y="' + (C + 13) + '" text-anchor="middle" style="font-size:8px;letter-spacing:.14em;fill:var(--texte-3)" data-noyau="1">LE TRIO</text>';
+  return s + '</svg>';
+}
+
+/* Le cadran ne se redéploie que lorsqu'il se recompose réellement : à
+   l'ouverture, en changeant de portée, de coins ou de thème. Toucher un arc
+   reconstruit aussi le SVG, mais rejouer l'animation à chaque sélection
+   serait insupportable — d'où cette signature. */
+let signatureCadran = null;
+function signerCadran(){
+  return [etat.tri, etat.theme, S.coins().map(c => c.id + ':' + c.encre).join(',')].join('|');
+}
+
+function rendreCadran(){
+  const el = document.getElementById('vue-cadran');
+  const vrac = S.vrac();
+  const signature = signerCadran();
+  const redeploie = signature !== signatureCadran;
+  signatureCadran = signature;
+  let h = '<div class="segm" role="group" aria-label="Portée du cadran">'
+    + '<button data-portee="jour" aria-pressed="' + (etat.tri === 'jour') + '">Aujourd\'hui</button>'
+    + '<button data-portee="semaine" aria-pressed="' + (etat.tri === 'semaine') + '">7 jours</button>'
+    + '<button data-portee="perso" aria-pressed="' + (etat.tri === 'perso') + '">Tout</button>'
+    + '<button data-portee="poussiere" aria-pressed="' + (etat.tri === 'poussiere') + '">Ce qui traîne</button>'
+    + '</div>';
+
+  h += '<div class="cadran' + (redeploie ? ' anime' : '') + '">' + svgCadran() + '</div>';
+
+  const t = etat.arcChoisi ? trouver(etat.arcChoisi) : null;
+  if(t){
+    const cs = coinsDe(t).map(id => S.coin(id)).filter(Boolean);
+    h += '<button class="apercu-arc plein" style="--ink:' + encreDe(t) + '" data-ouvrir="' + t.id + '">'
+       + '<span class="pt" style="width:12px;height:12px"></span>'
+       + '<span style="flex:1;min-width:0"><span class="t">' + esc(t.titre) + '</span>'
+       + '<span class="s">' + cs.map(c => esc(c.nom)).join(' · ') + (t.prevue ? ' — ' + esc(libDate(t.prevue)) : ' — sans date') + '</span></span>'
+       + '<span class="chip neutre">ouvrir</span></button>';
+  } else {
+    h += '<div class="apercu-arc"><span class="vide">Touche un arc pour voir la tâche. Touche le noyau pour le trio du jour.</span></div>';
+  }
+
+  const place = placeParCoin(tachesDuCadran(), etat.maintenant);
+  h += '<div class="legende">' + S.coins().map(c => {
+      const st = place.find(x => x.id === c.id) || { nb:0 };
+      return '<button style="--ink:' + encre(c.encre) + '" data-coin-filtre="' + c.id + '" aria-pressed="' + (etat.coinFiltre === c.id) + '">'
+        + '<b class="pt"></b>' + esc(c.nom) + '<span class="n">' + st.nb + '</span></button>';
+    }).join('') + '</div>';
+
+  if(etat.coinFiltre){
+    const c = S.coin(etat.coinFiltre);
+    const l = ordonner(tachesDuCadran().filter(x => dansCoin(x, etat.coinFiltre)), etat.tri === 'poussiere' ? 'poussiere' : 'perso', etat.maintenant);
+    h += '<div class="titre-bloc"><h2>' + esc(c.nom) + '</h2><span class="cpt">' + l.length + '</span></div>'
+       + (l.length ? l.map(x => rangee(x)).join('') : '<div class="vide-etat"><b>Ce coin est à jour</b></div>');
+  }
+
+  if(vrac.length){
+    h += '<div class="bandeau' + (vrac.length > 6 ? ' charge' : '') + '" style="margin-top:var(--e5)">'
+       + '<div class="gros">' + vrac.length + '</div>'
+       + '<div><div class="t">' + (vrac.length > 6 ? 'Ça déborde un peu' : 'Des idées attrapées') + '</div>'
+       + '<div style="font-size:11.5px;color:var(--texte-2)">Aucun coin, donc aucun anneau.</div></div>'
+       + '<button class="mini" style="margin-left:auto" data-aller="vrac">Ranger</button></div>';
+  }
+  el.innerHTML = h;
+}
+
+function rangee(t, opts){
+  opts = opts || {};
+  const ink = encreDe(t);
+  const p = calculerPoussiere(t, etat.maintenant), f = etatFraicheur(p);
+  const cs = coinsDe(t).map(id => S.coin(id)).filter(Boolean);
+  const chips = [];
+  cs.forEach(c => chips.push('<span class="chip" style="--ink:' + encre(c.encre) + '"><b class="pt"></b>' + esc(c.nom) + '</span>'));
+  if(t.prevue) chips.push('<span class="chip ' + (t.prevue < etat.maintenant ? 'retard' : 'neutre') + '">' + esc(libDate(t.prevue)) + '</span>');
+  else if(t.statut === 'actif') chips.push('<span class="chip neutre">sans date</span>');
+  if(t.dureeEstimee) chips.push('<span class="chip neutre mono">' + formaterDuree(t.dureeEstimee) + '</span>');
+  if(t.engage) chips.push('<span class="chip" style="--ink:var(--texte)">dans le trio</span>');
+  if(t.reports.length) chips.push('<span class="chip ' + (t.reports.length >= 2 ? 'poussiere' : 'tiede') + '">repoussée ' + t.reports.length + '×</span>');
+  if(p >= 8 && t.statut === 'actif') chips.push('<span class="chip ' + f.cle + '">' + jaugeFraicheur(f.crans) + f.lib + '</span>');
+
+  return '<button class="rangee' + (t.statut === 'fini' ? ' finie' : '') + '" style="--ink:' + ink + '" data-ouvrir="' + t.id + '">'
+    + '<span class="coche" aria-hidden="true">✓</span>'
+    + '<span class="corps"><span class="t">' + esc(t.titre) + '</span>'
+    + (chips.length ? '<span class="meta">' + chips.join('') + '</span>' : '') + '</span></button>';
+}
+
+/* ---------- vue : en vrac ---------- */
+function rendreVrac(){
+  const vrac = S.vrac(), coins = S.coins();
+  let h = '<p style="font-size:12.5px;color:var(--texte-2);margin:0 0 var(--e4)">Coche autant de coins que nécessaire — le premier coché devient le principal, et donne sa couleur.</p>';
+  if(!vrac.length) h += '<div class="vide-etat"><b>Rien en vrac</b>Attrape ce qui passe avec le bouton du bas.</div>';
+  vrac.forEach(t => {
+    const sel = etat.rangement[t.id] || [];
+    const princ = sel.length ? S.coin(sel[0]) : null;
+    h += '<div class="ranger"><div class="t">' + esc(t.titre) + '</div>'
+       + '<div class="indice">' + (sel.length ? sel.length + ' coin' + (sel.length > 1 ? 's' : '') + ' — principal : ' + esc(princ ? princ.nom : '') : 'Aucun coin choisi.') + '</div>'
+       + '<div class="cats">' + coins.map(c =>
+           '<button style="--ink:' + encre(c.encre) + '" data-act="ranger-coin" data-id="' + t.id + '" data-coin="' + c.id + '" aria-pressed="' + (sel.indexOf(c.id) >= 0) + '"><b class="pt"></b>' + esc(c.nom) + '</button>').join('') + '</div>'
+       + '<div class="gestes">'
+       + '<button data-act="ranger-jour" data-id="' + t.id + '"' + (sel.length ? '' : ' disabled') + '>Aujourd\'hui</button>'
+       + '<button data-act="ranger-semaine" data-id="' + t.id + '"' + (sel.length ? '' : ' disabled') + '>Dans 3 jours</button>'
+       + '<button class="rejet" data-act="tomber" data-id="' + t.id + '">Laisser tomber</button>'
+       + '</div></div>';
+  });
+  document.getElementById('vue-vrac').innerHTML = h;
+}
+
+/* ---------- vue : dates ---------- */
+function rendreDates(){
+  const groupes = grouperParDate(etat.taches, etat.maintenant);
+  let h = '<p style="font-size:12.5px;color:var(--texte-2);margin:0 0 var(--e4)">La date prévue d\'exécution, pas une date limite. Touche une tâche pour la déplacer.</p>';
+  if(!groupes.length) h += '<div class="vide-etat"><b>Aucune tâche en cours</b></div>';
+  groupes.forEach(g => {
+    h += '<div class="titre-bloc"><h2>' + g.lib + '</h2><span class="cpt">' + g.taches.length + '</span></div>'
+       + g.taches.map(t => rangee(t)).join('');
+  });
+  const fin = S.finies().filter(t => t.termine > etat.maintenant - 2*JOUR_MS);
+  if(fin.length){
+    h += '<div class="titre-bloc"><h2>Barré récemment</h2><span class="cpt">' + fin.length + '</span></div>'
+       + fin.map(t => rangee(t)).join('');
+  }
+  document.getElementById('vue-dates').innerHTML = h;
+}
+
+/* ---------- vue : grand ménage ---------- */
+function rendreMenage(){
+  const a = S.actives();
+  const bouge = S.finies().filter(t => t.termine > etat.maintenant - 7*JOUR_MS);
+  const pouss = a.filter(t => calculerPoussiere(t, etat.maintenant) >= 12)
+                 .sort((x,y) => calculerPoussiere(y, etat.maintenant) - calculerPoussiere(x, etat.maintenant));
+  const trancher = a.filter(t => t.reports.length >= 2 || (etat.maintenant - t.derniereTouche) > 25*JOUR_MS);
+  const sansDate = a.filter(t => !t.prevue);
+  let h = '<p style="font-size:12.5px;color:var(--texte-2);margin:0 0 var(--e4)">Dix minutes, une fois par semaine.</p>';
+  h += '<div class="panneau" style="--ink:' + encre('soleil') + '"><h3>Ça prend la poussière</h3><div class="sous">' + pouss.length + ' oubliées dans un coin</div>'
+     + (pouss.length ? pouss.map(t => rangee(t)).join('') : '<div class="vide-etat">Rien ne traîne.</div>') + '</div>';
+  h += '<div class="panneau" style="--ink:' + encre('rose') + '"><h3>On tranche ?</h3><div class="sous">' + trancher.length + ' repoussées 2× ou endormies</div>'
+     + (trancher.length ? trancher.map(t => rangee(t)).join('') : '<div class="vide-etat">Rien à arbitrer.</div>') + '</div>';
+  h += '<div class="panneau" style="--ink:' + encre('bleu') + '"><h3>Sans date prévue</h3><div class="sous">' + sansDate.length + ' n\'ont aucun jour d\'exécution</div>'
+     + (sansDate.length ? sansDate.map(t => rangee(t)).join('') : '<div class="vide-etat">Tout est daté.</div>') + '</div>';
+  h += '<div class="panneau" style="--ink:' + encre('menthe') + '"><h3>Ça a avancé</h3><div class="sous">' + bouge.length + ' barrées ces 7 derniers jours</div>'
+     + (bouge.length ? bouge.map(t => '<div style="font-size:13px;padding:7px 0;border-bottom:1.5px dotted var(--trait);color:var(--texte-2)">' + esc(t.titre) + '</div>').join('') : '<div class="vide-etat">Semaine calme.</div>') + '</div>';
+  document.getElementById('vue-menage').innerHTML = h;
+}
+
+/* ---------- vue : le pouls ---------- */
+function svgFlux(flux){
+  const W = 340, H = 150, P = 22, n = flux.length;
+  const max = Math.max(3, ...flux.map(d => Math.max(d.ajout, d.fini)));
+  const x = i => P + i*(W - P*2)/(n-1);
+  const y = v => H - P - (v/max)*(H - P*2);
+  const chemin = k => flux.map((d,i) => (i ? 'L' : 'M') + n3(x(i)) + ' ' + n3(y(d[k]))).join(' ');
+  const cA = encre('rose'), cB = encre('menthe');
+  let g = '';
+  for(let i = 0; i <= 3; i++){ const yy = P + i*(H-P*2)/3; g += '<line x1="' + P + '" y1="' + yy + '" x2="' + (W-P) + '" y2="' + yy + '" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 5"/>'; }
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="color:var(--texte)" role="img" aria-label="Ce qui entre et ce qui sort sur 14 jours">' + g
+    + '<path d="' + chemin('ajout') + ' L' + n3(x(n-1)) + ' ' + (H-P) + ' L' + P + ' ' + (H-P) + ' Z" fill="' + cA + '" opacity=".16"/>'
+    + '<path d="' + chemin('ajout') + '" fill="none" stroke="' + cA + '" stroke-width="2.5" stroke-linejoin="round"/>'
+    + '<path d="' + chemin('fini') + '" fill="none" stroke="' + cB + '" stroke-width="2.5" stroke-linejoin="round"/>'
+    + '<text x="' + P + '" y="' + (H-6) + '" style="font-size:8px;fill:var(--texte-3)">IL Y A 14 JOURS</text>'
+    + '<text x="' + (W-P-20) + '" y="' + (H-6) + '" style="font-size:8px;fill:var(--texte-3)">AUJ</text></svg>';
+}
+function svgSerie(){
+  const cols = 10, W = 340, cell = W/cols;
+  const base = debutDeJour(etat.maintenant), fin = S.finies(), ink = encre('menthe');
+  let s = '';
+  for(let i = 0; i < 30; i++){
+    const j = base - (29-i)*JOUR_MS;
+    const n = fin.filter(t => debutDeJour(t.termine) === j).length;
+    const r = Math.floor(i/cols), c = i%cols;
+    const cx = n3(c*cell + cell/2), cy = n3(r*cell + cell/2 + 4);
+    if(n === 0) s += '<circle cx="' + cx + '" cy="' + cy + '" r="4" fill="currentColor" opacity=".15"/>';
+    else s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + n3(8 + n*2.6) + '" fill="' + ink + '" opacity="' + (0.55 + n*0.15).toFixed(2) + '"/>';
+  }
+  return '<svg viewBox="0 0 ' + W + ' ' + n3(cell*3 + 10) + '" width="100%" style="color:var(--texte)" role="img" aria-label="Les jours où tu as barré, sur 30 jours">' + s + '</svg>';
+}
+function rendrePouls(){
+  const flux = fluxJournalier(etat.taches, 14, etat.maintenant);
+  const totA = flux.reduce((s,d) => s + d.ajout, 0), totF = flux.reduce((s,d) => s + d.fini, 0);
+  const oub = topOubliees(etat.taches, 5, etat.maintenant);
+  const totP = S.actives().reduce((s,t) => s + calculerPoussiere(t, etat.maintenant), 0);
+  const ecart = totA - totF;
+  let h = '<div class="chiffres">'
+    + '<div style="--ink:' + encre('rose') + '"><b>' + totA + '</b><span>attrapées en 2 semaines</span></div>'
+    + '<div style="--ink:' + encre('menthe') + '"><b>' + totF + '</b><span>barrées en 2 semaines</span></div>'
+    + '<div style="--ink:' + encre(ecart > 0 ? 'mandarine' : 'menthe') + '"><b>' + (ecart > 0 ? '+' + ecart : ecart) + '</b><span>' + (ecart > 0 ? 'ça s\'accumule' : 'ça se vide') + '</span></div>'
+    + '<div style="--ink:' + encre('soleil') + '"><b>' + Math.round(totP) + '</b><span>à dépoussiérer</span></div></div>';
+  h += '<div class="panneau" style="--ink:' + encre('rose') + '"><h3>Ce qui entre, ce qui sort</h3><div class="sous">Tu attrapes plus vite que tu ne barres ?</div>' + svgFlux(flux)
+     + '<div class="legende-g"><span><i style="background:' + encre('rose') + '"></i>attrapées</span><span><i style="background:' + encre('menthe') + '"></i>barrées</span></div></div>';
+  h += '<div class="panneau" style="--ink:' + encre('soleil') + '"><h3>Les oubliées du fond du tiroir</h3><div class="sous">Ce que tu ne vois plus, faute de le regarder.</div>'
+     + (oub.length ? oub.map(x => {
+        const niv = niveauPoussiere(x.d), f = etatFraicheur(x.d);
+        const col = f.cle === 'frais' ? encre('menthe') : (f.cle === 'tiede' ? encre('soleil') : encre('rose'));
+        return '<div class="ligne-o"><span class="n">' + esc(x.t.titre) + '</span><span class="b"><i style="width:' + Math.round(niv*100) + '%;background:' + col + '"></i></span></div>';
+      }).join('') : '<div class="vide-etat">Rien d\'oublié.</div>') + '</div>';
+  h += '<div class="panneau" style="--ink:' + encre('menthe') + '"><h3>Ta série</h3><div class="sous">Un point par jour. Plus tu barres, plus la bulle grossit.</div>' + svgSerie() + '</div>';
+  document.getElementById('vue-pouls').innerHTML = h;
+}
+
+/* ---------- feuille d'une tâche ---------- */
+function ouvrirTache(id){
+  ecrire({ cibleTache:id, arcChoisi:id });
+  rendreFeuilleTache();
+  ouvrirFeuille('feuille-tache');
+}
+function rendreFeuilleTache(){
+  const t = trouver(etat.cibleTache);
+  const el = document.getElementById('feuille-tache');
+  if(!t){ el.innerHTML = ''; return; }
+  const cs = coinsDe(t);
+  const p = calculerPoussiere(t, etat.maintenant), f = etatFraicheur(p);
+
+  let h = '<div class="prise"></div>';
+  h += '<input class="titre-edit" id="tache-titre" value="' + esc(t.titre) + '" spellcheck="false">';
+
+  h += '<div class="meta" style="margin-top:10px">';
+  if(t.dureeEstimee) h += '<span class="chip neutre mono">' + formaterDuree(t.dureeEstimee) + '</span>';
+  if(t.priorite === 'haute') h += '<span class="chip poussiere">gros enjeu</span>';
+  if(t.reports.length) h += '<span class="chip ' + (t.reports.length >= 2 ? 'poussiere' : 'tiede') + '">repoussée ' + t.reports.length + '×</span>';
+  if(p >= 8) h += '<span class="chip ' + f.cle + '">' + jaugeFraicheur(f.crans) + f.lib + '</span>';
+  h += '</div>';
+
+  h += '<div class="bloc"><span class="eyebrow">Date prévue d\'exécution</span>'
+    + '<div class="dates">'
+    + '<input class="saisie" type="date" id="tache-date" value="' + versChampDate(t.prevue) + '">'
+    + '<input class="saisie" type="time" id="tache-heure" value="' + versChampHeure(t.prevue) + '">'
+    + '</div>'
+    + '<div class="raccourcis-date">'
+    + '<button data-date="0">Aujourd\'hui</button>'
+    + '<button data-date="1">Demain</button>'
+    + '<button data-date="3">Dans 3 jours</button>'
+    + '<button data-date="7">Dans une semaine</button>'
+    + '<button data-date="vide">Retirer la date</button>'
+    + '</div></div>';
+
+  h += '<div class="bloc"><span class="eyebrow">Coins — le premier est le principal</span>'
+    + '<div class="cats">' + S.coins().map(c =>
+        '<button style="--ink:' + encre(c.encre) + '" data-act="basculer-coin" data-id="' + t.id + '" data-coin="' + c.id + '" aria-pressed="' + (cs.indexOf(c.id) >= 0) + '"><b class="pt"></b>' + esc(c.nom) + '</button>').join('') + '</div>';
+  if(cs.length > 1){
+    h += '<div class="cats" style="margin-bottom:0"><span style="font-size:11.5px;color:var(--texte-2);align-self:center;margin-right:4px">Principal :</span>'
+      + cs.map((cid, i) => {
+          const c = S.coin(cid);
+          return '<button style="--ink:' + encre(c.encre) + '" ' + (i ? 'data-act="promouvoir-coin" data-id="' + t.id + '" data-coin="' + cid + '"' : 'disabled') + ' aria-pressed="' + (i === 0) + '"><b class="pt"></b>' + esc(c.nom) + '</button>';
+        }).join('') + '</div>';
+  }
+  h += '</div>';
+
+  h += '<div class="bloc"><span class="eyebrow">Ordre dans l\'anneau</span>'
+    + '<div class="grille-actes">'
+    + '<button class="acte" data-act="monter" data-id="' + t.id + '">Vers le début</button>'
+    + '<button class="acte" data-act="descendre" data-id="' + t.id + '">Vers la fin</button>'
+    + '</div></div>';
+
+  h += '<div class="bloc"><span class="eyebrow">Agir</span><div class="grille-actes">'
+    + (t.engage
+        ? '<button class="acte" data-act="desengager" data-id="' + t.id + '">Sortir du trio</button>'
+        : '<button class="acte" data-act="engager" data-id="' + t.id + '">Dans le trio</button>')
+    + '<button class="acte" data-act="repousser" data-id="' + t.id + '">Demain</button>'
+    + '<button class="acte" data-act="decouper" data-id="' + t.id + '">En morceaux</button>'
+    + '<button class="acte rejet" data-act="tomber" data-id="' + t.id + '">Laisser tomber</button>'
+    + '<button class="acte fort large" data-act="fini" data-id="' + t.id + '">' + (t.statut === 'fini' ? 'Remettre en cours' : 'C\'est fait') + '</button>'
+    + '</div></div>';
+
+  el.innerHTML = h;
+}
+
+function rendreTrio(){
+  const trio = S.trio();
+  document.getElementById('trio-liste').innerHTML = trio.length
+    ? trio.map(t => rangee(t)).join('')
+    : '<div class="vide-etat"><b>Le trio est vide</b>Touche un arc, puis « Dans le trio ».</div>';
+}
+
+/* ---------- gestion des coins ---------- */
+function majCoins(l){ ecrire({ categories:l }); }
+
+function rendreFeuilleCoins(){
+  const el = document.getElementById('feuille-coins');
+  const cats = etat.categories;
+  const libres = encresLibres(cats, ENCRES_NOMS);
+
+  let h = '<div class="prise"></div><h2>Mes coins</h2>';
+  h += '<p class="note" style="margin-bottom:var(--e4)">L\'ordre des coins est l\'ordre des anneaux, du centre vers l\'extérieur. Touche une pastille pour changer son encre.</p>';
+
+  if(!cats.length) h += '<div class="vide-etat"><b>Aucun coin</b>Le cadran restera vide tant qu\'il n\'y en a pas.</div>';
+
+  cats.forEach((c, i) => {
+    const nb = compterDansCoin(etat.taches, c.id);
+    h += '<div class="coin-ligne">'
+      + '<button class="pastille" style="--ink:' + encre(c.encre) + '" data-act="editer-encre" data-coin="' + c.id + '" aria-label="Changer l\'encre"><span>' + (i+1) + '</span></button>'
+      + '<input class="coin-nom" style="--ink:' + encre(c.encre) + '" value="' + esc(c.nom) + '" data-nom-coin="' + c.id + '" spellcheck="false">'
+      + '<button class="coin-fleche" data-act="coin-monter" data-coin="' + c.id + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="Vers le centre">^</button>'
+      + '<button class="coin-fleche" data-act="coin-descendre" data-coin="' + c.id + '"' + (i === cats.length-1 ? ' disabled' : '') + ' aria-label="Vers l\'extérieur">v</button>'
+      + '<button class="coin-suppr" data-act="coin-supprimer" data-coin="' + c.id + '" aria-label="Supprimer">×</button>'
+      + '</div>';
+
+    if(etat.coinEdite === c.id){
+      h += '<div class="nuancier">' + ENCRES_NOMS.map(n =>
+        '<button style="--ink:' + encre(n) + '" data-act="teindre" data-coin="' + c.id + '" data-encre="' + n + '"'
+        + ' aria-pressed="' + (c.encre === n) + '" data-prise="' + ((c.encre !== n && cats.some(x => x.encre === n)) ? 1 : 0) + '"'
+        + ' aria-label="Encre ' + n + '">/</button>').join('') + '</div>';
+    }
+    if(etat.coinASupprimer === c.id){
+      const orph = orphelinsSiSuppression(etat.taches, c.id);
+      h += '<div class="avert"><b>Supprimer « ' + esc(c.nom) + ' » ?</b><br>'
+        + (nb ? nb + ' tâche' + (nb > 1 ? 's' : '') + ' y sont rangées. ' : 'Aucune tâche n\'y est rangée. ')
+        + (orph ? orph + ' repartiront en vrac, aucune ne sera supprimée.' : '')
+        + '<div class="grille-actes" style="margin-top:10px">'
+        + '<button class="acte" data-act="coin-annuler-suppr">Garder</button>'
+        + '<button class="acte rejet" data-act="coin-confirmer" data-coin="' + c.id + '">Supprimer</button>'
+        + '</div></div>';
+    }
+  });
+
+  h += '<div class="ajout-coin"><span class="eyebrow">Nouveau coin</span>'
+    + '<input class="coin-nom" id="nouveau-nom" placeholder="Nom du coin" spellcheck="false" style="width:100%;margin:8px 0">'
+    + '<div class="nuancier" style="padding-left:0">' + ENCRES_NOMS.map(n =>
+        '<button style="--ink:' + encre(n) + '" data-act="choisir-encre" data-encre="' + n + '"'
+        + ' aria-pressed="' + (etat.nouvelleEncre === n) + '" data-prise="' + (libres.indexOf(n) < 0 ? 1 : 0) + '"'
+        + ' aria-label="Encre ' + n + '">/</button>').join('') + '</div>'
+    + '<button class="acte fort" id="ajouter-coin" style="width:100%">Créer le coin</button>'
+    + '<p class="note">Les encres estompées sont déjà prises par un autre coin. Rien ne l\'interdit, mais deux anneaux de la même couleur se confondent.</p>'
+    + '</div>';
+
+  el.innerHTML = h;
+}
+
+/* ---------- sauvegarde vers Drive ---------- */
+function instantaneKairos(){
+  return {
+    version: 1,
+    exporte: Date.now(),
+    taches: instantane(etat.taches),
+    coins: etat.categories.map(c => ({ id:c.id, nom:c.nom, encre:c.encre }))
+  };
+}
+function libDepuis(ts){
+  if(!ts) return 'jamais';
+  const d = new Date(ts), b = debutDeJour(etat.maintenant), j = debutDeJour(ts);
+  const heure = deuxCh(d.getHours()) + 'h' + deuxCh(d.getMinutes());
+  if(j === b) return "aujourd'hui à " + heure;
+  if(j === b - JOUR_MS) return 'hier à ' + heure;
+  return d.toLocaleDateString('fr-BE', { day:'numeric', month:'short' }) + ' à ' + heure;
+}
+
+function rendreFeuilleDrive(){
+  const el = document.getElementById('feuille-drive');
+  const d = etat.drive;
+  let h = '<div class="prise"></div><h2>Sauvegarde sur Drive</h2>';
+  h += '<p class="note" style="margin-bottom:var(--e4)">Tes tâches vivent sur cet appareil. Une copie sur ton Drive te les rend si tu changes de téléphone ou désinstalles l\'app.</p>';
+
+  h += '<div class="bloc"><span class="eyebrow">État</span>'
+    + '<div class="ranger" style="margin-bottom:0"><div class="t">' + esc(d.message || 'Pas encore configurée') + '</div>'
+    + '<div class="indice" style="margin-bottom:0">Dernière copie : ' + esc(libDepuis(d.derniere)) + '</div></div></div>';
+
+  h += '<div class="bloc"><span class="eyebrow">Adresse du pont</span>'
+    + '<input class="saisie" id="drive-url" placeholder="https://script.google.com/…/exec" '
+    + 'value="' + esc(d.url || '') + '" spellcheck="false" autocomplete="off" inputmode="url">'
+    + '<div class="grille-actes" style="margin-top:8px">'
+    + '<button class="acte" data-act="drive-tester">Tester et retenir</button>'
+    + '<button class="acte" data-act="drive-auto" aria-pressed="' + !!d.auto + '">'
+    + (d.auto ? 'Copie auto : active' : 'Copie auto : arrêtée') + '</button>'
+    + '</div>'
+    + '<p class="note">Il faut créer ce pont une fois, dans ton compte Google. La marche à suivre est dans le fichier <b>apps-script/Code.gs</b> du projet.</p></div>';
+
+  h += '<div class="bloc"><span class="eyebrow">Agir</span><div class="grille-actes">'
+    + '<button class="acte fort large" data-act="drive-envoyer"' + (d.url ? '' : ' disabled') + '>Sauvegarder maintenant</button>'
+    + '<button class="acte large" data-act="drive-restaurer"' + (d.url ? '' : ' disabled') + '>Restaurer depuis Drive</button>'
+    + '</div></div>';
+
+  if(d.aConfirmer){
+    const i = d.aConfirmer;
+    h += '<div class="avert"><b>Remplacer ce qu\'il y a sur cet appareil ?</b><br>'
+      + 'La sauvegarde contient ' + i.taches.length + ' tâche' + (i.taches.length > 1 ? 's' : '')
+      + ' et ' + i.coins.length + ' coin' + (i.coins.length > 1 ? 's' : '') + '. '
+      + 'Tes ' + etat.taches.length + ' tâches actuelles seront écrasées.'
+      + '<div class="grille-actes" style="margin-top:10px">'
+      + '<button class="acte" data-act="drive-annuler-restaure">Garder l\'appareil</button>'
+      + '<button class="acte rejet" data-act="drive-confirmer-restaure">Restaurer</button>'
+      + '</div></div>';
+  }
+  el.innerHTML = h;
+}
+
+function majEtatDrive(patch){ ecrire({ drive: Object.assign({}, etat.drive, patch) }); rendreFeuilleDrive(); }
+
+async function ouvrirDrive(){
+  if(!window.KairosSync){ alerte('Sauvegarde indisponible.'); return; }
+  majEtatDrive({
+    url: await KairosSync.lireUrl(),
+    auto: await KairosSync.lireAuto(),
+    derniere: await KairosSync.lireDerniere(),
+    aConfirmer: null
+  });
+  ouvrirFeuille('feuille-drive');
+}
+
+/* ---------- navigation ---------- */
+const VUES = [
+  { id:'cadran', nom:'Le cadran',    court:'Cadran', encre:'rose' },
+  { id:'vrac',   nom:'En vrac',      court:'Vrac',   encre:'menthe' },
+  { id:'dates',  nom:'Les dates',    court:'Dates',  encre:'bleu' },
+  { id:'menage', nom:'Grand ménage', court:'Ménage', encre:'soleil' },
+  { id:'pouls',  nom:'Le pouls',     court:'Pouls',  encre:'mandarine' }
+];
+function rendreNav(){
+  document.getElementById('tabs').innerHTML = VUES.map(v =>
+    '<button style="--ink:' + encre(v.encre) + '" data-aller="' + v.id + '"' + (etat.vue === v.id ? ' aria-current="page"' : '') + '>'
+    + '<b class="pt"></b><span>' + v.court + '</span></button>').join('');
+  document.documentElement.dataset.theme = etat.theme;
+  document.getElementById('btn-theme').textContent = etat.theme === 'sombre' ? 'Jour' : 'Nuit';
+  const v = VUES.find(x => x.id === etat.vue);
+  document.getElementById('titre-vue').textContent = v ? v.nom : '';
+  document.getElementById('date-jour').textContent =
+    new Date(etat.maintenant).toLocaleDateString('fr-BE', { weekday:'long', day:'numeric', month:'long' });
+  VUES.forEach(x => document.getElementById('vue-' + x.id).classList.toggle('active', x.id === etat.vue));
+}
+
+/* ---------- feuilles ---------- */
+function ouvrirFeuille(id){
+  document.querySelectorAll('.feuille').forEach(f => f.classList.remove('ouverte'));
+  document.getElementById('voile').classList.add('ouvert');
+  const f = document.getElementById(id);
+  f.classList.add('ouverte');
+  f.scrollTop = 0;
+}
+function fermerFeuilles(){
+  document.querySelectorAll('.feuille').forEach(f => f.classList.remove('ouverte'));
+  document.getElementById('voile').classList.remove('ouvert');
+}
+
+/* ---------- attraper ---------- */
+const champCapture = document.getElementById('champ-capture');
+function ouvrirCapture(){
+  champCapture.value = ''; apercuCapture();
+  ouvrirFeuille('feuille-capture');
+  setTimeout(() => champCapture.focus(), 120);
+}
+function apercuCapture(){
+  const p = analyserCapture(champCapture.value, { categories:S.coins(), maintenant:Date.now() });
+  const chips = [];
+  if(p.coins.length) p.coins.forEach((cid, i) => { const c = S.coin(cid);
+    chips.push('<span class="chip" style="--ink:' + encre(c.encre) + '"><b class="pt"></b>' + esc(c.nom) + (i === 0 && p.coins.length > 1 ? ' · principal' : '') + '</span>'); });
+  else chips.push('<span class="chip" style="--ink:' + encre('menthe') + '">direction le vrac</span>');
+  if(p.prevue) chips.push('<span class="chip neutre">' + esc(libDate(p.prevue)) + '</span>');
+  else chips.push('<span class="chip neutre">sans date</span>');
+  if(p.dureeEstimee) chips.push('<span class="chip neutre mono">' + formaterDuree(p.dureeEstimee) + '</span>');
+  if(p.priorite === 'haute') chips.push('<span class="chip poussiere">gros enjeu</span>');
+  document.getElementById('apercu-capture').innerHTML = champCapture.value.trim()
+    ? chips.join('')
+    : '<span class="astuce">Écris comme tu parles : <b>demain 9h</b> · <b>!haut</b> · <b>~15min</b> · <b>#sante</b></span>';
+}
+function validerCapture(){
+  const txt = champCapture.value.trim(); if(!txt) return;
+  const p = analyserCapture(txt, { categories:S.coins(), maintenant:Date.now() });
+  memoriser();
+  etat.taches.push(tache({ coins:p.coins, titre:p.titre, priorite:p.priorite, dureeEstimee:p.dureeEstimee,
+    prevue:p.prevue, horizon:p.horizon, statut: p.coins.length ? 'actif' : 'envrac',
+    cree:Date.now(), derniereTouche:Date.now() }));
+  majTaches(); fermerFeuilles();
+  alerte(p.coins.length ? 'Rangée dans ' + S.coin(p.coins[0]).nom : 'Attrapée. Elle t\'attend en vrac.');
+}
+
+/* ---------- morceaux ---------- */
+function ouvrirDecoupe(id){
+  const t = trouver(id); if(!t) return;
+  ecrire({ cibleDecoupe:id });
+  document.getElementById('decoupe-titre').textContent = t.titre;
+  ['dec-1','dec-2','dec-3'].forEach(i => document.getElementById(i).value = '');
+  ouvrirFeuille('feuille-decoupe');
+}
+function validerDecoupe(){
+  const t = trouver(etat.cibleDecoupe); if(!t) return;
+  const bouts = ['dec-1','dec-2','dec-3'].map(i => document.getElementById(i).value.trim()).filter(Boolean);
+  if(!bouts.length){ alerte('Au moins un bout, sinon ça ne coupe rien.'); return; }
+  memoriser();
+  const cs = coinsDe(t).length ? coinsDe(t) : (etat.rangement[t.id] || []);
+  bouts.forEach((e, i) => etat.taches.push(tache({
+    coins:cs.slice(), titre:e, priorite:t.priorite, parent:t.id, dureeEstimee:30,
+    prevue: i === 0 ? debutDeJour(Date.now()) + 9*3600000 : debutDeJour(Date.now()) + (i+1)*JOUR_MS + 9*3600000,
+    horizon: i === 0 ? 'jour' : 'semaine', cree:Date.now(), derniereTouche:Date.now()
+  })));
+  t.statut = 'decoupee'; t.engage = false;
+  majTaches(); fermerFeuilles();
+  alerte(bouts.length + ' bout' + (bouts.length > 1 ? 's' : '') + ' — bien plus facile à attaquer.');
+}
+
+/* ---------- petits plaisirs ---------- */
+function paillettes(el){
+  if(window.matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const r = (el && el.getBoundingClientRect) ? el.getBoundingClientRect() : { left:window.innerWidth/2, top:window.innerHeight/2, width:0, height:0 };
+  const cols = ['#F5216B','#1D4ED8','#D98A00','#009B74','#EF5A17','#6B37F0','#0090C7'];
+  for(let i = 0; i < 14; i++){
+    const p = document.createElement('i');
+    p.className = 'paillette';
+    p.style.background = cols[i % cols.length];
+    /* trois gabarits : rond, carré, ruban — la variété fait la gerbe */
+    const t = 5 + Math.random()*5;
+    p.style.width = n3(t) + 'px';
+    p.style.height = n3(t * (i % 3 === 2 ? 0.45 : 0.9 + Math.random()*0.5)) + 'px';
+    if(i % 3 === 0) p.style.borderRadius = '50%';
+    else if(i % 3 === 1) p.style.borderRadius = '1.5px';
+    p.style.left = (r.left + r.width/2) + 'px';
+    p.style.top = (r.top + r.height/2) + 'px';
+    document.body.appendChild(p);
+    /* impulsion vers le haut, puis chute : une parabole, pas une ligne droite */
+    const a = Math.random()*Math.PI*2, d = 34 + Math.random()*66;
+    const dx = Math.cos(a)*d, dy = Math.sin(a)*d, rot = Math.round(Math.random()*760 - 380);
+    p.animate([
+      { transform:'translate(0,0) rotate(0deg) scale(.6)', opacity:1, offset:0 },
+      { transform:'translate(' + n3(dx*0.62) + 'px,' + n3(dy*0.62 - 30) + 'px) rotate(' + Math.round(rot*0.4) + 'deg) scale(1)', opacity:1, offset:.42 },
+      { transform:'translate(' + n3(dx) + 'px,' + n3(dy + 92) + 'px) rotate(' + rot + 'deg) scale(.9)', opacity:0, offset:1 }
+    ], { duration:760 + Math.random()*420, easing:'cubic-bezier(.22,.62,.44,1)' }).onfinish = () => p.remove();
+  }
+}
+let minuteur = null;
+function alerte(msg){
+  let el = document.getElementById('toast');
+  if(!el){ el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); }
+  el.textContent = msg; el.style.opacity = '1';
+  clearTimeout(minuteur); minuteur = setTimeout(() => { el.style.opacity = '0'; }, 2000);
+}
+
+/* ---------- événements ---------- */
+document.addEventListener('click', e => {
+  if(e.target.closest('#voile') || e.target.closest('[data-fermer]') || e.target.closest('.prise')){ fermerFeuilles(); return; }
+
+  const arc = e.target.closest('[data-arc]');
+  if(arc){ ecrire({ arcChoisi: arc.dataset.arc }); return; }
+  if(e.target.closest('[data-noyau]')){ rendreTrio(); ouvrirFeuille('feuille-trio'); return; }
+
+  const ouvrir = e.target.closest('[data-ouvrir]');
+  if(ouvrir){ ouvrirTache(ouvrir.dataset.ouvrir); return; }
+
+  const nav = e.target.closest('[data-aller]');
+  if(nav){ ecrire({ vue:nav.dataset.aller }); window.scrollTo(0,0); return; }
+
+  const por = e.target.closest('[data-portee]');
+  if(por){ ecrire({ tri:por.dataset.portee }); return; }
+
+  const cf = e.target.closest('[data-coin-filtre]');
+  if(cf){ ecrire({ coinFiltre: etat.coinFiltre === cf.dataset.coinFiltre ? null : cf.dataset.coinFiltre }); return; }
+
+  const dt = e.target.closest('[data-date]');
+  if(dt && etat.cibleTache){
+    const v = dt.dataset.date;
+    definirDate(etat.cibleTache, v === 'vide' ? null : debutDeJour(Date.now()) + parseInt(v,10)*JOUR_MS + 9*3600000);
+    rendreFeuilleTache();
+    alerte(v === 'vide' ? 'Date retirée.' : 'Date prévue mise à jour.');
+    return;
+  }
+
+  const bl = e.target.closest('[data-blocage]');
+  if(bl){
+    const id = etat.cibleBlocage, t = trouver(id);
+    fermerFeuilles();
+    if(!t) return;
+    if(bl.dataset.blocage === 'abandon'){ laisserTomber(id); alerte('Lâchée. Deux reports valaient réponse.'); }
+    else if(bl.dataset.blocage === 'ferme'){
+      memoriser();
+      t.reports = []; t.prevue = debutDeJour(Date.now()) + 9*3600000; t.horizon = 'jour';
+      t.engage = S.trio().length < 3; toucher(t); majTaches();
+      alerte('C\'est pour aujourd\'hui, pour de bon.');
+    }
+    else ouvrirDecoupe(id);
+    return;
+  }
+
+  const a = e.target.closest('[data-act]');
+  if(!a) return;
+  const id = a.dataset.id, act = a.dataset.act, cid = a.dataset.coin;
+
+  /* --- gestion des coins --- */
+  if(act === 'editer-encre'){ ecrire({ coinEdite: etat.coinEdite === cid ? null : cid, coinASupprimer:null }); rendreFeuilleCoins(); return; }
+  if(act === 'teindre'){ majCoins(teindreCoin(etat.categories, cid, a.dataset.encre)); ecrire({ coinEdite:null }); rendreFeuilleCoins(); alerte('Encre changée.'); return; }
+  if(act === 'coin-monter' || act === 'coin-descendre'){
+    majCoins(deplacerCoin(etat.categories, cid, act === 'coin-monter' ? -1 : 1));
+    rendreFeuilleCoins(); return;
+  }
+  if(act === 'coin-supprimer'){ ecrire({ coinASupprimer:cid, coinEdite:null }); rendreFeuilleCoins(); return; }
+  if(act === 'coin-annuler-suppr'){ ecrire({ coinASupprimer:null }); rendreFeuilleCoins(); return; }
+  if(act === 'coin-confirmer'){
+    const c = S.coin(cid); if(!c) return;
+    memoriser();
+    ecrire({ taches: retirerCoinDesTaches(etat.taches, cid), categories: supprimerCoin(etat.categories, cid),
+             coinASupprimer:null, coinFiltre: etat.coinFiltre === cid ? null : etat.coinFiltre });
+    rendreFeuilleCoins();
+    alerte('« ' + c.nom +' » supprimé.');
+    return;
+  }
+  if(act === 'choisir-encre'){ ecrire({ nouvelleEncre:a.dataset.encre }); rendreFeuilleCoins(); return; }
+
+  /* --- sauvegarde Drive --- */
+  if(act === 'drive-tester'){
+    const url = document.getElementById('drive-url').value;
+    majEtatDrive({ message:'Test du pont…' });
+    KairosSync.enregistrerUrl(url).then(r => {
+      if(r.ok){ majEtatDrive({ url:url.trim(), message:'Pont joignable ✓' }); alerte('Pont enregistré.'); }
+      else { majEtatDrive({ message:r.erreur }); alerte(r.erreur); }
+    });
+    return;
+  }
+  if(act === 'drive-auto'){
+    if(!etat.drive.url){ alerte('Enregistre d\'abord l\'adresse du pont.'); return; }
+    KairosSync.definirAuto(!etat.drive.auto).then(actif => {
+      majEtatDrive({ auto:actif });
+      alerte(actif ? 'Copie automatique activée.' : 'Copie automatique arrêtée.');
+      if(actif) KairosSync.sauvegarder(true).then(rafraichirDrive);
+    });
+    return;
+  }
+  if(act === 'drive-envoyer'){
+    KairosSync.sauvegarder(true).then(rafraichirDrive);
+    return;
+  }
+  if(act === 'drive-restaurer'){
+    majEtatDrive({ message:'Lecture de la sauvegarde…' });
+    KairosSync.lireDepuisDrive().then(r => {
+      if(!r.ok){ majEtatDrive({ message:r.erreur }); alerte(r.erreur); return; }
+      /* on ne remplace rien sans montrer ce qu'on va remplacer */
+      majEtatDrive({ message:'Sauvegarde trouvée du ' + libDepuis(r.modifie), aConfirmer:r.instantane });
+    });
+    return;
+  }
+  if(act === 'drive-annuler-restaure'){ majEtatDrive({ aConfirmer:null }); return; }
+  if(act === 'drive-confirmer-restaure'){
+    const i = etat.drive.aConfirmer;
+    if(!i) return;
+    memoriser();
+    SEQ = Math.max(SEQ, seqDepuis(i.taches));
+    ecrire({ taches:i.taches, categories:i.coins });
+    majEtatDrive({ aConfirmer:null, message:'Restauré depuis Drive ✓' });
+    fermerFeuilles();
+    alerte(i.taches.length + ' tâches restaurées. « Annuler » revient en arrière.');
+    return;
+  }
+
+  if(act === 'fini'){ basculerFini(id, a); fermerFeuilles(); }
+  else if(act === 'engager'){ engager(id); rendreFeuilleTache(); }
+  else if(act === 'desengager'){ desengager(id); rendreFeuilleTache(); }
+  else if(act === 'repousser'){ repousser(id); fermerFeuilles(); }
+  else if(act === 'tomber'){ laisserTomber(id); fermerFeuilles(); alerte('Lâchée.'); }
+  else if(act === 'decouper') ouvrirDecoupe(id);
+  else if(act === 'monter'){ deplacerDansCoin(id, -1); alerte('Avancée dans l\'anneau.'); }
+  else if(act === 'descendre'){ deplacerDansCoin(id, 1); alerte('Reculée dans l\'anneau.'); }
+  else if(act === 'basculer-coin'){
+    const t = trouver(id); if(!t) return;
+    memoriser();
+    t.coins = basculerCoin(t.coins, a.dataset.coin);
+    if(!t.coins.length && t.statut === 'actif'){ t.statut = 'envrac'; t.engage = false; }
+    else if(t.coins.length && t.statut === 'envrac') t.statut = 'actif';
+    toucher(t); majTaches(); rendreFeuilleTache();
+  }
+  else if(act === 'promouvoir-coin'){
+    const t = trouver(id); if(!t) return;
+    memoriser();
+    t.coins = promouvoirCoin(t.coins, a.dataset.coin);
+    toucher(t); majTaches(); rendreFeuilleTache();
+  }
+  else if(act === 'ranger-coin'){
+    const m = Object.assign({}, etat.rangement);
+    m[id] = basculerCoin(m[id] || [], a.dataset.coin);
+    ecrire({ rangement:m });
+  }
+  else if(act === 'ranger-jour') ranger(id, 'jour');
+  else if(act === 'ranger-semaine') ranger(id, 'semaine');
+});
+
+/* titre et dates : on enregistre à la sortie du champ */
+document.addEventListener('change', e => {
+  if(!etat.cibleTache) return;
+  if(e.target.id === 'tache-date' || e.target.id === 'tache-heure'){
+    const d = document.getElementById('tache-date').value;
+    const hh = document.getElementById('tache-heure').value;
+    definirDate(etat.cibleTache, depuisChamps(d, hh));
+    rendreFeuilleTache();
+    alerte(d ? 'Prévue le ' + libDate(depuisChamps(d, hh)) : 'Date retirée.');
+  }
+});
+document.addEventListener('focusout', e => {
+  if(e.target.dataset && e.target.dataset.nomCoin){
+    const c = S.coin(e.target.dataset.nomCoin);
+    if(!c) return;
+    const neuf = e.target.value.replace(/\s+/g,' ').trim();
+    if(!neuf || neuf === c.nom){ e.target.value = c.nom; return; }
+    majCoins(renommerCoin(etat.categories, c.id, neuf));
+    alerte('Coin renommé.');
+    return;
+  }
+  if(e.target.id !== 'tache-titre') return;
+  const t = trouver(etat.cibleTache); if(!t) return;
+  const neuf = e.target.value.replace(/\s+/g,' ').trim();
+  if(!neuf || neuf === t.titre){ e.target.value = t.titre; return; }
+  memoriser(); t.titre = neuf; toucher(t); majTaches();
+  alerte('Titre modifié.');
+});
+
+async function rafraichirDrive(){
+  if(!window.KairosSync) return;
+  majEtatDrive({ derniere: await KairosSync.lireDerniere() });
+}
+document.getElementById('btn-sauver').addEventListener('click', ouvrirDrive);
+
+document.getElementById('btn-coins').addEventListener('click', () => {
+  ecrire({ coinEdite:null, coinASupprimer:null, nouvelleEncre:encreProposee(etat.categories, ENCRES_NOMS) });
+  rendreFeuilleCoins();
+  ouvrirFeuille('feuille-coins');
+});
+document.addEventListener('click', e => {
+  if(e.target.id !== 'ajouter-coin') return;
+  const champ = document.getElementById('nouveau-nom');
+  const r = creerCoin(etat.categories, champ.value, etat.nouvelleEncre);
+  if(r.erreur){ alerte(r.erreur); return; }
+  const cree = r.categories[r.categories.length - 1];
+  majCoins(r.categories);
+  ecrire({ nouvelleEncre: encreProposee(r.categories, ENCRES_NOMS) });
+  rendreFeuilleCoins();
+  alerte('« ' + cree.nom + ' » créé — c\'est le dernier anneau.');
+});
+document.getElementById('fab').addEventListener('click', ouvrirCapture);
+document.getElementById('capture-valider').addEventListener('click', validerCapture);
+document.getElementById('dec-valider').addEventListener('click', validerDecoupe);
+document.getElementById('btn-annuler').addEventListener('click', annuler);
+document.getElementById('btn-theme').addEventListener('click', () => ecrire({ theme: etat.theme === 'sombre' ? 'clair' : 'sombre' }));
+champCapture.addEventListener('input', apercuCapture);
+champCapture.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); validerCapture(); } });
+window.addEventListener('keydown', e => { if(e.key === 'Escape') fermerFeuilles(); });
+
+/* ---------- abonnements ---------- */
+surCles(['taches','theme','vue'], rendreNav);
+surCles(['taches','theme','vue','tri','arcChoisi','coinFiltre','categories'], rendreCadran);
+surCles(['taches','theme','vue','rangement','categories'], rendreVrac);
+surCles(['taches','theme','vue','categories'], rendreDates);
+surCles(['taches','theme','vue'], rendreMenage);
+surCles(['taches','theme','vue'], rendrePouls);
+
+/* ---------- démarrage ----------
+   La mémoire est lue AVANT le premier affichage. semer() ne se déclenche
+   que si la base n'a jamais été amorcée : au deuxième lancement, elle ne
+   s'exécute plus jamais, même si tu as tout supprimé entre-temps. */
+async function demarrer(){
+  let repris = null;
+  try {
+    if(window.KairosDB) repris = await KairosDB.charger();
+  } catch(e){
+    console.error('Kairos : lecture de la mémoire impossible', e);
+  }
+
+  try {
+    if(repris && repris.coins){
+      SEQ = repris.seq || seqDepuis(repris.taches);
+      memoirePrete = true;
+      ecrire({
+        taches: repris.taches,
+        categories: repris.coins,
+        theme: repris.theme || etat.theme
+      });
+    } else {
+      if(window.matchMedia('(prefers-color-scheme: dark)').matches) ecrire({ theme:'sombre' });
+      semer();
+      memoirePrete = true;
+      await sauvegarder();
+    }
+  } finally {
+    /* quoi qu'il arrive, l'app s'affiche : une mémoire en panne ne doit
+       jamais laisser un écran vide */
+    memoirePrete = true;
+    document.getElementById('app').classList.add('pret');
+  }
+
+  /* la sauvegarde Drive lit l'état au moment de l'envoi, jamais une copie
+     périmée ; son état s'affiche dans la feuille « Sauver » */
+  if(window.KairosSync){
+    KairosSync.brancher(instantaneKairos);
+    KairosSync.surEtat(e => {
+      if(etat.drive) etat.drive.message = e.message;
+      if(document.getElementById('feuille-drive').classList.contains('ouverte')) rendreFeuilleDrive();
+      if(e.etat === 'erreur') alerte(e.message);
+    });
+    if(await KairosSync.lireAuto()) KairosSync.planifier(3000);
+  }
+}
+demarrer();
+
+/* ---------- installation ----------
+   Le service worker rend l'app ouvrable hors ligne et installable sur
+   l'écran d'accueil. Son absence n'empêche rien : Kairos tourne
+   exactement pareil sans lui. */
+if('serviceWorker' in navigator){
+  addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(e =>
+      console.warn('Kairos : service worker non enregistré', e));
+    /* une nouvelle version livrée pendant la séance : on recharge une
+       fois pour la prendre, sans jamais boucler */
+    let recharge = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if(recharge) return;
+      recharge = true;
+      location.reload();
+    });
+  });
+}
+
+/* raccourci « Attraper une idée » depuis l'écran d'accueil */
+if(new URLSearchParams(location.search).get('attraper')){
+  addEventListener('load', () => setTimeout(ouvrirCapture, 350));
+}
+
+window.KAIROS = { etat, ecrire, surCles, calculerPoussiere, etatFraicheur, analyserCapture, peutRepousser,
+  placeParCoin, fluxJournalier, topOubliees, ENCRES, ordonner, deplacer, calculerRangs, basculerCoin,
+  promouvoirCoin, instantane, empiler, depiler, construireAnneaux, arcAnnulaire, poidsTache,
+  melanger, versRVB, seqDepuis, sauvegarder,
+  versChampDate, versChampHeure, depuisChamps, horizonDepuisDate, grouperParDate,
+  configCadran, encresLibres, encreProposee, creerCoin, renommerCoin, teindreCoin, supprimerCoin,
+  deplacerCoin, retirerCoinDesTaches, compterDansCoin, orphelinsSiSuppression, ENCRES_NOMS };
+</script>
+</body>
+</html>

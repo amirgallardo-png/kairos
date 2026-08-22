@@ -1,0 +1,11 @@
+{
+  "name": "kairos",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Kairos — le cadran des tâches. PWA local-first, sauvegarde Google Drive.",
+  "scripts": {
+    "gates": "node gates/run.mjs",
+    "start": "python -m http.server 8643"
+  }
+}

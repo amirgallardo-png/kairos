@@ -1,0 +1,29 @@
+{
+  "name": "Kairos — le cadran",
+  "short_name": "Kairos",
+  "description": "Un anneau par coin de ta vie, un arc par tâche. Ce qui traîne remonte tout seul.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "id": "/kairos/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF5EC",
+  "theme_color": "#FAF5EC",
+  "categories": ["productivity", "lifestyle"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Attraper une idée",
+      "short_name": "Attraper",
+      "description": "Ouvrir directement la capture",
+      "url": "./index.html?attraper=1",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

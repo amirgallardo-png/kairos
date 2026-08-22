@@ -1,0 +1,12 @@
+# captures d'écran de développement — inutiles à l'app publiée
+captures/
+
+# sauvegarde de travail d'avant le glow up
+index.avant-glowup.html
+
+# rebuts système
+Thumbs.db
+.DS_Store
+
+# traces des outils de test
+.playwright-mcp/
